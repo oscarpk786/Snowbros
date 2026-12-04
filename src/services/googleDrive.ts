@@ -157,7 +157,7 @@ export async function downloadDriveSave(fileId: string): Promise<SnowBrosCloudSa
     version: typeof parsed.version === 'number' ? parsed.version : 1,
     savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
     highScore: Math.max(0, Math.floor(parsed.highScore)),
-    startStageIndex: Math.max(0, Math.min(99, Math.floor(parsed.startStageIndex))),
+    startStageIndex: Math.max(0, Math.min(499, Math.floor(parsed.startStageIndex))),
     difficulty: parsed.difficulty === 'chill' ? 'chill' : 'arcade',
     controlScheme: parsed.controlScheme === 'wasd' ? 'wasd' : 'classic',
   };

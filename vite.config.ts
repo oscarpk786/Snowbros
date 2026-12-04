@@ -24,11 +24,10 @@ export default defineConfig(() => {
           name: 'Snow Bros: Frost Castle',
           short_name: 'Snow Bros',
           description:
-            'Classic 60fps arcade platformer with 100 Frost Castle floors, snowball combos, and 10 bosses.',
+            'Classic 60fps arcade platformer with 500 Frost Castle floors, snowball combos, and 50 bosses.',
           theme_color: '#081024',
           background_color: '#081024',
           display: 'standalone',
-          orientation: 'landscape',
           start_url: '/',
           scope: '/',
           icons: [
@@ -53,8 +52,41 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2,webmanifest}'],
+          globIgnores: ['assets/aistudio/**'],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallback: '/index.html',
           runtimeCaching: [
+            {
+              urlPattern: /^https?:\/\/[^/]+\/(?:src|assets|node_modules)\/.*/i,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'snowbros-app-modules',
+                networkTimeoutSeconds: 3,
+                expiration: {
+                  maxEntries: 200,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https?:\/\/[^/]+\/[^/]+\.(?:js|css|png|jpg|jpeg|svg|ico|webp|woff2?|webmanifest)(?:\?.*)?$/i,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'snowbros-app-assets',
+                networkTimeoutSeconds: 3,
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -118,6 +150,8 @@ export default defineConfig(() => {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
+      // Disable Vite 8 console-forwarding over the disabled HMR WebSocket.
+      forwardConsole: false,
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },

@@ -10,12 +10,19 @@ export type Difficulty = 'arcade' | 'chill';
 
 export type ControlScheme = 'classic' | 'wasd';
 
-export type EnemyKind = 'gobbo' | 'spitfire' | 'zippy' | 'yeti' | 'ghost';
+export type EnemyKind =
+  | 'gobbo'
+  | 'spitfire'
+  | 'zippy'
+  | 'yeti'
+  | 'ghost';
 
 export type BossKind =
   | 'king_scorch'
   | 'frost_warden'
   | 'baron_magma'
+  | 'storm_lich'
+  | 'crimson_wyrm'
   | 'emperor_blizzor';
 
 export type PickupKind =
@@ -174,7 +181,8 @@ export interface EnemyProjectile {
   radius: number;
   life: number;
   color: string;
-  kind: 'fire' | 'ice';
+  kind: 'fire' | 'ice' | 'spark';
+  gravity?: number;
 }
 
 export interface PickupItem {
@@ -232,6 +240,7 @@ export interface HudSnapshot {
   bossHp: number;
   bossMaxHp: number;
   hurryUp: boolean;
+  ghostActive: boolean;
   stageTime: number;
   comboBest: number;
   enemiesCrushedTotal: number;

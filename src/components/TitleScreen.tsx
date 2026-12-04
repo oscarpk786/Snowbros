@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { Cloud, Music, Play, Volume2, VolumeX } from 'lucide-react';
+import { Cloud, Ghost, Maximize2, Minimize2, Music, Play, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from '../game/sound';
 import { ControlScheme, Difficulty } from '../game/types';
 import { PWAInstallButton } from './PWAInstallButton';
+import keyArtImg from '../assets/images/snow_bros_keyart_1794825072105.jpg';
 
 interface TitleScreenProps {
   difficulty: Difficulty;
@@ -14,13 +15,17 @@ interface TitleScreenProps {
   highScore: number;
   muted: boolean;
   musicMuted: boolean;
+  isFullscreen: boolean;
+  ghostEnabled: boolean;
   onToggleMute: () => void;
   onToggleMusicMute: () => void;
+  onToggleFullscreen: () => void;
+  onToggleGhostEnabled: () => void;
   onOpenDrive: () => void;
   onStart: () => void;
 }
 
-const KEY_ART_SRC = '/src/assets/images/snow_bros_keyart_1794825072105.jpg';
+const KEY_ART_SRC = keyArtImg;
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   difficulty,
@@ -32,8 +37,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   highScore,
   muted,
   musicMuted,
+  isFullscreen,
+  ghostEnabled,
   onToggleMute,
   onToggleMusicMute,
+  onToggleFullscreen,
+  onToggleGhostEnabled,
   onOpenDrive,
   onStart,
 }) => {
@@ -152,8 +161,23 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         aria-hidden="true"
       />
 
-      {/* Top corner install, Google Drive, music & audio toggles */}
+      {/* Top corner ghost, install, Google Drive, music & audio toggles */}
       <div className="relative z-10 flex items-center justify-end gap-2.5 p-5 md:p-7">
+        <button
+          type="button"
+          onClick={onToggleGhostEnabled}
+          aria-pressed={ghostEnabled}
+          aria-label={ghostEnabled ? 'Disable Ghost mode' : 'Enable Ghost mode'}
+          title={ghostEnabled ? 'Ghost On (starts every stage)' : 'Ghost Off (click or press G in game)'}
+          className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold backdrop-blur-md shadow-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 whitespace-nowrap shrink-0 cursor-pointer ${
+            ghostEnabled
+              ? 'border-purple-400/70 bg-purple-600/85 text-white hover:bg-purple-500/90'
+              : 'border-sky-200/25 bg-[#0b1733]/85 text-purple-200 hover:border-purple-300/60 hover:bg-[#13254f] hover:text-white'
+          }`}
+        >
+          <Ghost className="h-4 w-4" />
+          <span>Ghost</span>
+        </button>
         <button
           type="button"
           onClick={onOpenDrive}
@@ -163,6 +187,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <span>Google Drive</span>
         </button>
         <PWAInstallButton />
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          title={isFullscreen ? 'Exit Fullscreen (F)' : 'Full Screen (F)'}
+          className="flex h-11 w-11 items-center justify-center rounded-xl border border-sky-200/25 bg-[#0b1733]/85 backdrop-blur-md shadow-lg text-sky-100 transition-colors hover:border-sky-300/60 hover:bg-[#13254f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 cursor-pointer"
+        >
+          {isFullscreen ? <Minimize2 className="h-5 w-5 text-sky-300" /> : <Maximize2 className="h-5 w-5 text-sky-300" />}
+        </button>
         <button
           type="button"
           onClick={onToggleMusicMute}
@@ -309,11 +342,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <span aria-hidden="true" className="text-slate-500">
               ·
             </span>
-            <span>100 Arcade Levels</span>
+            <span>500 Arcade Levels</span>
             <span aria-hidden="true" className="text-slate-500">
               ·
             </span>
-            <span>10 Boss Fights</span>
+            <span>50 Boss Fights</span>
             <span aria-hidden="true" className="text-slate-500">
               ·
             </span>
@@ -361,7 +394,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </div>
           </div>
 
-          {/* Starting Level Stepper (1 - 100) & Controls Toggle */}
+          {/* Starting Level Stepper (1 - 500) & Controls Toggle */}
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="text-xs font-medium text-slate-400">Start Level</span>
@@ -372,9 +405,17 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               >
                 <button
                   type="button"
+                  onClick={() => onSelectStartStage(Math.max(0, startStageIndex - 50))}
+                  disabled={startStageIndex === 0}
+                  className="h-8 rounded-md px-2 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                >
+                  -50
+                </button>
+                <button
+                  type="button"
                   onClick={() => onSelectStartStage(Math.max(0, startStageIndex - 10))}
                   disabled={startStageIndex === 0}
-                  className="h-8 rounded-md px-2.5 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="h-8 rounded-md px-2 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   -10
                 </button>
@@ -382,28 +423,36 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   type="button"
                   onClick={() => onSelectStartStage(Math.max(0, startStageIndex - 1))}
                   disabled={startStageIndex === 0}
-                  className="h-8 rounded-md px-2.5 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="h-8 rounded-md px-2 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   -1
                 </button>
-                <span className="min-w-[84px] text-center font-mono-num text-xs font-bold text-sky-300">
-                  Lv {String(startStageIndex + 1).padStart(3, '0')} / 100
+                <span className="min-w-[92px] text-center font-mono-num text-xs font-bold text-sky-300">
+                  Lv {String(startStageIndex + 1).padStart(3, '0')} / 500
                 </span>
                 <button
                   type="button"
-                  onClick={() => onSelectStartStage(Math.min(99, startStageIndex + 1))}
-                  disabled={startStageIndex === 99}
-                  className="h-8 rounded-md px-2.5 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                  onClick={() => onSelectStartStage(Math.min(499, startStageIndex + 1))}
+                  disabled={startStageIndex === 499}
+                  className="h-8 rounded-md px-2 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   +1
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSelectStartStage(Math.min(99, startStageIndex + 10))}
-                  disabled={startStageIndex === 99}
-                  className="h-8 rounded-md px-2.5 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                  onClick={() => onSelectStartStage(Math.min(499, startStageIndex + 10))}
+                  disabled={startStageIndex === 499}
+                  className="h-8 rounded-md px-2 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   +10
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectStartStage(Math.min(499, startStageIndex + 50))}
+                  disabled={startStageIndex === 499}
+                  className="h-8 rounded-md px-2 font-mono-num text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                >
+                  +50
                 </button>
               </div>
             </div>
@@ -447,8 +496,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <div className="relative z-10 px-6 pb-5 sm:px-12 lg:px-20">
         <p className="text-xs sm:text-sm font-medium tracking-wide text-slate-300/90">
           {controlScheme === 'classic'
-            ? '← / → Move · ↑ / S Jump · A / Space Shoot & Kick · ↓ + S Drop · Enter Start · Backspace / Esc Pause'
-            : 'A / D or ← / → Move · W / ↑ Jump · Space / J Throw & Kick · S + W Drop · Esc Pause · Enter Start'}
+            ? '← / → Move · ↑ / S Jump · A / Space Shoot & Kick · ↓ + S Drop · G Ghost · F Full Screen · Esc Pause'
+            : 'A / D or ← / → Move · W / ↑ Jump · Space / J Throw & Kick · S + W Drop · G Ghost · F Full Screen · Esc Pause'}
         </p>
       </div>
     </div>

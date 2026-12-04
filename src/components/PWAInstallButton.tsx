@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { Download, ExternalLink, Laptop, X } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Download, ExternalLink, Laptop, RefreshCw, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export const PWAInstallButton: React.FC = () => {
-  const { isInstallable, isInstalled, isIOS, inIframe, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isMac, inIframe, offlineReady, install, warmOfflineCache } =
+    usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [caching, setCaching] = useState(false);
 
   if (isInstalled) {
     return null;
@@ -18,7 +21,23 @@ export const PWAInstallButton: React.FC = () => {
     setShowGuide(true);
   };
 
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : '/';
+  const currentUrl = typeof window !== 'undefined' ? window.location.origin + '/' : '/';
+
+  const handleCopyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(currentUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failures in restricted frames
+    }
+  };
+
+  const handleWarmCache = async () => {
+    setCaching(true);
+    await warmOfflineCache();
+    setCaching(false);
+  };
 
   return (
     <>
@@ -49,7 +68,7 @@ export const PWAInstallButton: React.FC = () => {
                     Install Snow Bros on Laptop
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Standalone desktop app with offline play
+                    Desktop icon + 100% offline play (500 stages &amp; audio)
                   </p>
                 </div>
               </div>
@@ -64,6 +83,28 @@ export const PWAInstallButton: React.FC = () => {
             </div>
 
             <div className="mt-5 space-y-4 text-sm text-slate-200">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/25 bg-emerald-950/35 px-3.5 py-2.5 text-xs">
+                <div className="flex items-center gap-2 text-emerald-200">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <span>
+                    {offlineReady
+                      ? 'Offline cache active — ready to play without internet'
+                      : 'Click Cache Offline to save game files on this laptop'}
+                  </span>
+                </div>
+                {!offlineReady && (
+                  <button
+                    type="button"
+                    onClick={handleWarmCache}
+                    disabled={caching}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-400/20 px-2.5 py-1 font-semibold text-emerald-200 hover:bg-emerald-400/30 transition-colors shrink-0 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${caching ? 'animate-spin' : ''}`} />
+                    {caching ? 'Saving...' : 'Cache Offline'}
+                  </button>
+                )}
+              </div>
+
               {isIOS ? (
                 <div className="space-y-2 rounded-xl border border-sky-200/15 bg-[#07112a] p-4">
                   <p className="font-semibold text-sky-300">iPhone / iPad (Safari)</p>
@@ -73,20 +114,27 @@ export const PWAInstallButton: React.FC = () => {
                   </ol>
                 </div>
               ) : (
-                <div className="space-y-2 rounded-xl border border-sky-200/15 bg-[#07112a] p-4">
-                  <p className="font-semibold text-sky-300">Windows / Mac Laptop (Chrome or Edge)</p>
+                <div className="space-y-2.5 rounded-xl border border-sky-200/15 bg-[#07112a] p-4">
+                  <p className="font-semibold text-sky-300">
+                    {isMac ? 'Mac Laptop (Chrome / Edge / Safari)' : 'Windows / Linux Laptop (Chrome or Edge)'}
+                  </p>
                   <ol className="list-decimal list-inside space-y-1.5 text-slate-300">
                     {inIframe && (
                       <li>
-                        First open the game in its own browser tab using the button below.
+                        Click <strong>Open Standalone Tab</strong> below (browsers block install inside preview frames).
                       </li>
                     )}
                     <li>
-                      Click the <strong>Install</strong> icon in the browser address bar (or menu{' '}
-                      <span className="font-mono text-xs text-sky-200">⋮ → Save &amp; share → Install Snow Bros</span>).
+                      In the new tab, click the <strong>Install</strong> icon on the right side of the address bar, or open menu{' '}
+                      <span className="font-mono text-xs text-sky-200">⋮ → Cast, save, and share → Install Snow Bros</span>.
                     </li>
+                    {isMac && (
+                      <li>
+                        In <strong>Safari</strong> on Mac: click <span className="font-mono text-xs text-sky-200">File → Add to Dock…</span>
+                      </li>
+                    )}
                     <li>
-                      Confirm <strong>Install</strong> — the game icon will appear on your Desktop &amp; Start Menu and work offline.
+                      Click <strong>Install</strong> — a Desktop &amp; Start Menu shortcut is created and all 500 stages work offline.
                     </li>
                   </ol>
                 </div>
@@ -104,10 +152,28 @@ export const PWAInstallButton: React.FC = () => {
                     Open Standalone Tab
                   </a>
                 )}
+                {!inIframe && isInstallable && (
+                  <button
+                    type="button"
+                    onClick={install}
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-4 font-display text-sm font-bold text-slate-950 hover:bg-sky-300 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Download className="h-4 w-4" />
+                    Install App Now
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCopyUrl}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-sky-200/20 bg-[#13254f] px-3.5 text-sm font-semibold text-sky-200 hover:bg-[#1a3269] transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                  {copied ? 'Copied' : 'Copy Link'}
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowGuide(false)}
-                  className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-sky-200/20 bg-[#13254f] px-4 text-sm font-semibold text-slate-100 hover:bg-[#1a3269] transition-colors cursor-pointer"
+                  className="inline-flex h-11 items-center justify-center rounded-xl border border-sky-200/20 bg-[#13254f] px-4 text-sm font-semibold text-slate-100 hover:bg-[#1a3269] transition-colors cursor-pointer"
                 >
                   Got it
                 </button>

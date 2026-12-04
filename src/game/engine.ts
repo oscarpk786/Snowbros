@@ -25,10 +25,10 @@ import {
   StageConfig,
 } from './types';
 
-const GRAVITY = 1450;
-const BASE_MOVE_SPEED = 225;
-const JUMP_VELOCITY = -570;
-const ROLL_SPEED = 430;
+const GRAVITY = 1760;
+const BASE_MOVE_SPEED = 285;
+const JUMP_VELOCITY = -635;
+const ROLL_SPEED = 575;
 const HIGH_SCORE_KEY = 'snowbros_high_score_v1';
 
 function loadHighScore(): number {
@@ -132,6 +132,7 @@ export class SnowBrosEngine {
   private hudSyncAccumulator = 0;
   private stageClearDelayTimer = 0;
   private playerJumpStartBottomY = FLOOR_Y;
+  private ghostEnabled = false;
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
     this.canvas = canvas;
@@ -161,9 +162,10 @@ export class SnowBrosEngine {
     return this.highScore;
   }
 
-  public startNewGame(difficulty: Difficulty, startStageIndex = 0): void {
+  public startNewGame(difficulty: Difficulty, startStageIndex = 0, ghostEnabled = false): void {
     const clampedIndex = Math.max(0, Math.min(STAGES.length - 1, startStageIndex));
     this.difficulty = difficulty;
+    this.ghostEnabled = ghostEnabled;
     this.score = 0;
     this.lives = 10;
     this.nextExtraLifeScore = 50000;
@@ -201,6 +203,33 @@ export class SnowBrosEngine {
   public setControlScheme(scheme: ControlScheme): void {
     this.controlScheme = scheme;
     this.clearInputs();
+  }
+
+  public toggleGhost(): boolean {
+    const hasGhost = this.enemies.some((e) => e.kind === 'ghost');
+    if (hasGhost) {
+      this.ghostEnabled = false;
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        if (e.kind === 'ghost') {
+          this.spawnEnemyDefeatBurst(e.x + e.w / 2, e.y + e.h / 2, 'spitfire');
+          this.enemies.splice(i, 1);
+        }
+      }
+      this.spawnFloatingText(PLAYFIELD_WIDTH / 2, 118, 'GHOST CLEARED', '#c4b5fd', 1.1);
+      this.callbacks.onHudUpdate(this.buildHudSnapshot());
+      return false;
+    }
+
+    this.ghostEnabled = true;
+    const spawnLeft = this.player.x > PLAYFIELD_WIDTH / 2;
+    const gx = spawnLeft ? 54 : PLAYFIELD_WIDTH - 54;
+    this.enemies.push(this.spawnEnemy('ghost', gx, 128, spawnLeft ? 1 : -1));
+    this.spawnSnowBurst(gx, 114, 10);
+    this.spawnFloatingText(PLAYFIELD_WIDTH / 2, 118, 'GHOST SUMMONED!', '#fb923c', 1.15);
+    soundEngine.bossWarning();
+    this.callbacks.onHudUpdate(this.buildHudSnapshot());
+    return true;
   }
 
   public clearInputs(): void {
@@ -340,7 +369,7 @@ export class SnowBrosEngine {
     this.stageTime = 0;
     this.hurryUpSpawned = false;
     this.hurryUpBannerTimer = 0;
-    this.floorBannerTimer = 1.9;
+    this.floorBannerTimer = 1.25;
     this.floorClearBannerTimer = 0;
     this.bonusRainActive = false;
     this.maxChainThisStage = 0;
@@ -361,6 +390,13 @@ export class SnowBrosEngine {
     this.playerJumpStartBottomY = this.stage.playerSpawn.y;
 
     this.enemies = this.stage.enemies.map((sp) => this.spawnEnemy(sp.kind, sp.x, sp.y, sp.dir));
+
+    if (this.ghostEnabled && !this.stage.boss) {
+      const spawnLeft = this.player.x > PLAYFIELD_WIDTH / 2;
+      this.enemies.push(
+        this.spawnEnemy('ghost', spawnLeft ? 54 : PLAYFIELD_WIDTH - 54, 128, spawnLeft ? 1 : -1)
+      );
+    }
 
     if (this.stage.boss) {
       const bs = this.stage.boss;
@@ -397,9 +433,10 @@ export class SnowBrosEngine {
   }
 
   private spawnEnemy(kind: EnemyKind, x: number, bottomY: number, dir: 1 | -1): EnemyState {
-    const isYeti = kind === 'yeti';
-    const w = isYeti ? 32 : 26;
-    const h = isYeti ? 38 : 32;
+    const isHeavy = kind === 'yeti';
+    const w = isHeavy ? 32 : 26;
+    const h = isHeavy ? 38 : 32;
+    const baseVx = kind === 'yeti' ? 98 : kind === 'zippy' ? 116 : 94;
     return {
       id: this.nextId++,
       kind,
@@ -407,14 +444,14 @@ export class SnowBrosEngine {
       y: bottomY - h,
       w,
       h,
-      vx: dir * (isYeti ? 78 : kind === 'zippy' ? 92 : 74),
+      vx: dir * baseVx,
       vy: 0,
       dir,
       onGround: false,
       snowLevel: 0,
-      maxSnow: isYeti ? 5 : 4,
+      maxSnow: isHeavy ? 5 : 4,
       meltTimer: 0,
-      stateTimer: 1.2 + Math.random() * 1.6,
+      stateTimer: 0.85 + Math.random() * 1.1,
       aiPhase: 'patrol',
       windupDuration: 0.55,
       hitFlashTimer: 0,
@@ -492,7 +529,7 @@ export class SnowBrosEngine {
     // Tower climb transition between regular floors
     if (this.transitionTimer > 0) {
       this.transitionTimer = Math.max(0, this.transitionTimer - dt);
-      if (!this.transitionSwapped && this.transitionTimer <= 0.25) {
+      if (!this.transitionSwapped && this.transitionTimer <= 0.16) {
         this.transitionSwapped = true;
         this.stageIndex++;
         this.loadStage(this.stageIndex, false);
@@ -575,8 +612,8 @@ export class SnowBrosEngine {
           this.callbacks.onStageClear(hud);
           return;
         }
-        // Regular floor: seamless arcade tower climb straight into next floor!
-        this.transitionTimer = 0.5;
+        // Regular floor: rapid arcade tower climb straight into next floor!
+        this.transitionTimer = 0.32;
         this.transitionSwapped = false;
         return;
       }
@@ -621,23 +658,23 @@ export class SnowBrosEngine {
       p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
     }
 
-    // Horizontal movement
-    const speedMult = 1 + p.speedLevel * 0.22 + (p.giantTimer > 0 ? 0.18 : 0);
+    // Horizontal movement (upgraded snappy acceleration & speed tiers)
+    const speedMult = 1 + p.speedLevel * 0.18 + (p.giantTimer > 0 ? 0.25 : 0);
     const maxSpeed = BASE_MOVE_SPEED * speedMult;
     const moveDir = (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0);
 
     if (moveDir !== 0) {
       p.facing = moveDir as 1 | -1;
-      const accel = p.onGround ? 2650 : 1800;
+      const accel = p.onGround ? 3650 : 2550;
       const targetVx = moveDir * maxSpeed;
       if (p.vx < targetVx) p.vx = Math.min(targetVx, p.vx + accel * dt);
       else if (p.vx > targetVx) p.vx = Math.max(targetVx, p.vx - accel * dt);
-      p.walkCycle += dt * speedMult;
-      if (p.speedLevel > 0 && p.onGround && Math.random() < 0.28) {
-        this.spawnParticle(p.x + p.w / 2, p.y + p.h - 2, -moveDir * 40, -15, 2.5, '#fde047', 0.28);
+      p.walkCycle += dt * speedMult * 1.15;
+      if ((p.speedLevel > 0 || p.giantTimer > 0) && p.onGround && Math.random() < 0.36) {
+        this.spawnParticle(p.x + p.w / 2, p.y + p.h - 2, -moveDir * 55, -18, 2.5, p.giantTimer > 0 ? '#67e8f9' : '#fde047', 0.24);
       }
     } else {
-      const friction = p.onGround ? 2250 : 720;
+      const friction = p.onGround ? 3100 : 960;
       if (p.vx > 0) p.vx = Math.max(0, p.vx - friction * dt);
       else if (p.vx < 0) p.vx = Math.min(0, p.vx + friction * dt);
     }
@@ -745,14 +782,14 @@ export class SnowBrosEngine {
       }
     }
 
-    // Shooting Snow OR Kicking adjacent Snowball
+    // Shooting Snow OR Kicking adjacent Snowball (rapid-fire upgrade!)
     const wantsShoot = this.justPressed.shoot || (this.held.shoot && p.shootCooldown <= 0);
     if (wantsShoot && p.shootCooldown <= 0) {
       const kicked = this.tryKickAdjacentSnowball();
       if (!kicked) {
         this.fireSnowShot();
       }
-      p.shootCooldown = p.giantTimer > 0 ? 0.14 : 0.21;
+      p.shootCooldown = p.giantTimer > 0 ? 0.095 : Math.max(0.09, 0.145 - p.speedLevel * 0.01);
     }
   }
 
@@ -860,9 +897,9 @@ export class SnowBrosEngine {
   private fireSnowShot(): void {
     const p = this.player;
     const isGiant = p.giantTimer > 0;
-    const speed = 370 + p.rangeLevel * 85 + (isGiant ? 80 : 0);
-    const maxLife = 0.42 + p.rangeLevel * 0.14 + (isGiant ? 0.15 : 0);
-    const radius = isGiant ? 11 : 6 + p.powerLevel * 2.5;
+    const speed = 490 + p.rangeLevel * 75 + (isGiant ? 105 : 0);
+    const maxLife = 0.39 + p.rangeLevel * 0.11 + (isGiant ? 0.14 : 0);
+    const radius = isGiant ? 12 : 6.5 + Math.min(8, p.powerLevel * 2.1);
     const power = isGiant ? 3 : 1 + p.powerLevel;
 
     this.snowShots.push({
@@ -870,22 +907,37 @@ export class SnowBrosEngine {
       x: p.x + p.w / 2 + p.facing * 14,
       y: p.y + p.h * 0.48,
       vx: p.facing * speed,
-      vy: -35,
+      vy: -22,
       radius,
       power,
       life: maxLife,
       maxLife,
       fromGiant: isGiant,
     });
+    // Level 3+ Power or Giant launches a tight upper frost shard too!
+    if (p.powerLevel >= 3 || isGiant) {
+      this.snowShots.push({
+        id: this.nextId++,
+        x: p.x + p.w / 2 + p.facing * 12,
+        y: p.y + p.h * 0.34,
+        vx: p.facing * speed * 0.96,
+        vy: -55,
+        radius: radius * 0.72,
+        power: Math.max(1, Math.floor(power * 0.7)),
+        life: maxLife * 0.85,
+        maxLife: maxLife * 0.85,
+        fromGiant: isGiant,
+      });
+    }
     for (let k = 0; k < 3; k++) {
       this.spawnParticle(
         p.x + p.w / 2 + p.facing * 14,
         p.y + p.h * 0.46,
-        p.facing * (55 + Math.random() * 60),
+        p.facing * (70 + Math.random() * 75),
         (Math.random() - 0.5) * 55,
-        2.2,
+        2.3,
         '#e0f2fe',
-        0.22
+        0.2
       );
     }
     soundEngine.throwSnow(isGiant);
@@ -895,7 +947,7 @@ export class SnowBrosEngine {
     for (let i = this.snowShots.length - 1; i >= 0; i--) {
       const s = this.snowShots[i];
       s.life -= dt;
-      s.vy += 260 * dt; // subtle gravity arc
+      s.vy += 200 * dt; // flatter high-speed frost arc
       s.x += s.vx * dt;
       s.y += s.vy * dt;
 
@@ -988,7 +1040,7 @@ export class SnowBrosEngine {
           const dx = p.x + p.w / 2 - (e.x + e.w / 2);
           const dy = p.y + p.h / 2 - (e.y + e.h / 2);
           const dist = Math.hypot(dx, dy) || 1;
-          const ghostSpeed = this.difficulty === 'chill' ? 75 : 95;
+          const ghostSpeed = this.difficulty === 'chill' ? 92 : 122;
           e.x += (dx / dist) * ghostSpeed * dt;
           e.y += (dy / dist) * ghostSpeed * dt;
           e.dir = dx >= 0 ? 1 : -1;
@@ -1219,9 +1271,9 @@ export class SnowBrosEngine {
             p.pushTimer += dt;
             e.x = Math.max(
               WALL_THICKNESS,
-              Math.min(PLAYFIELD_WIDTH - WALL_THICKNESS - e.w, e.x + pushDir * 60 * dt)
+              Math.min(PLAYFIELD_WIDTH - WALL_THICKNESS - e.w, e.x + pushDir * 80 * dt)
             );
-            if (p.pushTimer >= 0.08) {
+            if (p.pushTimer >= 0.04) {
               this.kickSnowball(e, pushDir, true);
               continue;
             }
@@ -1246,7 +1298,7 @@ export class SnowBrosEngine {
       }
 
       const slowFactor = e.snowLevel > 0 ? Math.max(0.22, 1 - e.snowLevel * 0.25) : 1;
-      const stageScale = 1 + Math.min(0.28, this.stageIndex * 0.0028);
+      const stageScale = 1 + Math.min(0.32, this.stageIndex * 0.0007);
       const diffSpeed = (this.difficulty === 'chill' ? 0.85 : 1) * stageScale;
 
       if (e.snowLevel === 0) {
@@ -1355,17 +1407,16 @@ export class SnowBrosEngine {
     e.stateTimer -= dt;
 
     if (e.kind === 'gobbo') {
-      const baseSpeed = 82 * diffSpeed;
+      const baseSpeed = 104 * diffSpeed;
       e.vx = e.dir * baseSpeed;
       if (e.stateTimer <= 0 && e.onGround) {
-        e.stateTimer = 1.6 + Math.random() * 1.8;
-        // Occasionally hop up toward player if player is above
-        if (p.y < e.y - 30 && Math.random() < 0.55) {
-          e.vy = -510;
+        e.stateTimer = 1.2 + Math.random() * 1.4;
+        if (p.y < e.y - 30 && Math.random() < 0.6) {
+          e.vy = -575;
           e.onGround = false;
           e.squashX = 0.82;
           e.squashY = 1.22;
-        } else if (Math.random() < 0.35) {
+        } else if (Math.random() < 0.42) {
           e.dir = p.x < e.x ? -1 : 1;
         }
       }
@@ -1374,19 +1425,19 @@ export class SnowBrosEngine {
         e.vx = 0;
         if (e.stateTimer <= 0) {
           e.aiPhase = 'patrol';
-          e.stateTimer = 1.4 + Math.random() * 1.2;
+          e.stateTimer = 1.05 + Math.random() * 0.95;
           e.dir = p.x < e.x ? -1 : 1;
-          e.vy = -560;
-          e.vx = e.dir * 135 * diffSpeed;
+          e.vy = -620;
+          e.vx = e.dir * 168 * diffSpeed;
           e.onGround = false;
           e.squashX = 0.75;
           e.squashY = 1.3;
         }
       } else {
-        e.vx = e.dir * 102 * diffSpeed;
+        e.vx = e.dir * 128 * diffSpeed;
         if (e.stateTimer <= 0 && e.onGround) {
           e.aiPhase = 'jump_crouch';
-          e.stateTimer = 0.36; // clear crouch windup telegraph!
+          e.stateTimer = 0.26;
         }
       }
     } else if (e.kind === 'spitfire') {
@@ -1394,41 +1445,40 @@ export class SnowBrosEngine {
         e.vx = 0;
         if (e.stateTimer <= 0) {
           e.aiPhase = 'patrol';
-          e.stateTimer = 2.4 + Math.random() * 1.6;
-          // Fire horizontal fireball
+          e.stateTimer = 1.85 + Math.random() * 1.25;
           this.enemyProjectiles.push({
             id: this.nextId++,
             x: e.x + e.w / 2 + e.dir * 12,
             y: e.y + e.h * 0.45,
-            vx: e.dir * (this.difficulty === 'chill' ? 190 : 235),
+            vx: e.dir * (this.difficulty === 'chill' ? 230 : 285),
             vy: 0,
             radius: 6.5,
-            life: 1.5,
+            life: 1.35,
             color: '#f97316',
             kind: 'fire',
           });
         }
       } else {
-        e.vx = e.dir * 68 * diffSpeed;
+        e.vx = e.dir * 88 * diffSpeed;
         const sameTier = Math.abs(p.y + p.h - (e.y + e.h)) < 48;
         if (e.stateTimer <= 0 && e.onGround && (sameTier || Math.random() < 0.45)) {
           e.dir = p.x < e.x ? -1 : 1;
           e.aiPhase = 'windup';
-          e.stateTimer = 0.55; // puff cheeks windup!
+          e.stateTimer = 0.42;
         }
       }
     } else if (e.kind === 'yeti') {
       const sameTier = Math.abs(p.y + p.h - (e.y + e.h)) < 36;
       if (sameTier && e.onGround) {
         e.dir = p.x < e.x ? -1 : 1;
-        e.vx = e.dir * 132 * diffSpeed;
+        e.vx = e.dir * 165 * diffSpeed;
       } else {
-        e.vx = e.dir * 76 * diffSpeed;
+        e.vx = e.dir * 96 * diffSpeed;
       }
       if (e.stateTimer <= 0 && e.onGround) {
-        e.stateTimer = 1.8 + Math.random() * 1.4;
-        if (p.y < e.y - 40 && Math.random() < 0.5) {
-          e.vy = -525;
+        e.stateTimer = 1.35 + Math.random() * 1.1;
+        if (p.y < e.y - 40 && Math.random() < 0.55) {
+          e.vy = -585;
           e.onGround = false;
         }
       }
@@ -1498,7 +1548,11 @@ export class SnowBrosEngine {
       if (activeMinions < 4) {
         const spawnX = Math.random() < 0.5 ? 120 : PLAYFIELD_WIDTH - 120;
         const kind: EnemyKind =
-          b.kind === 'emperor_blizzor' && Math.random() < 0.35 ? 'zippy' : 'gobbo';
+          b.kind === 'emperor_blizzor' || b.kind === 'storm_lich'
+            ? 'zippy'
+            : Math.random() < 0.35
+              ? 'zippy'
+              : 'gobbo';
         this.enemies.push(this.spawnEnemy(kind, spawnX, 296, spawnX < 400 ? 1 : -1));
         this.spawnSnowBurst(spawnX, 276, 8);
       }
@@ -1506,20 +1560,22 @@ export class SnowBrosEngine {
 
     b.phaseTimer -= dt;
     const isBlizzor = b.kind === 'emperor_blizzor';
-    const isIceBoss = isBlizzor || b.kind === 'frost_warden';
-    const isMagma = b.kind === 'baron_magma';
+    const isStormLich = b.kind === 'storm_lich';
+    const isCrimsonWyrm = b.kind === 'crimson_wyrm';
+    const isIceBoss = isBlizzor || b.kind === 'frost_warden' || isStormLich;
+    const isMagma = b.kind === 'baron_magma' || isCrimsonWyrm;
 
     if (b.aiPhase === 'idle') {
       b.dir = p.x < b.x + b.w / 2 ? -1 : 1;
-      b.vx = b.dir * (isBlizzor ? 82 : isMagma ? 76 : isIceBoss ? 70 : 60);
+      b.vx = b.dir * (isBlizzor ? 108 : isCrimsonWyrm ? 104 : isMagma ? 98 : isIceBoss ? 92 : 82);
       if (b.phaseTimer <= 0) {
         if (Math.random() < 0.5) {
           b.aiPhase = 'windup_jump';
-          b.phaseTimer = isBlizzor ? 0.48 : 0.55;
+          b.phaseTimer = isBlizzor ? 0.36 : 0.42;
           b.vx = 0;
         } else {
           b.aiPhase = 'windup_breath';
-          b.phaseTimer = isBlizzor ? 0.55 : 0.65;
+          b.phaseTimer = isBlizzor ? 0.42 : 0.5;
           b.vx = 0;
         }
       }
@@ -1530,17 +1586,17 @@ export class SnowBrosEngine {
       if (b.phaseTimer <= 0) {
         b.aiPhase = 'jumping';
         b.dir = p.x < b.x + b.w / 2 ? -1 : 1;
-        b.vy = isBlizzor ? -670 : -640;
-        b.vx = b.dir * (isMagma ? 235 : 210);
+        b.vy = isBlizzor ? -740 : -710;
+        b.vx = b.dir * (isMagma ? 285 : 255);
         b.onGround = false;
-        b.phaseTimer = 1.6;
+        b.phaseTimer = 1.4;
         b.squashX = 0.82;
         b.squashY = 1.2;
       }
     } else if (b.aiPhase === 'jumping') {
       if (b.onGround && b.vy >= 0) {
         b.aiPhase = 'idle';
-        b.phaseTimer = isBlizzor ? 1.05 : 1.25;
+        b.phaseTimer = isBlizzor ? 0.8 : 1.0;
         b.vx = 0;
         b.squashX = 1.25;
         b.squashY = 0.78;
@@ -1551,11 +1607,11 @@ export class SnowBrosEngine {
       b.vx = 0;
       if (b.phaseTimer <= 0) {
         b.aiPhase = 'breathing';
-        b.phaseTimer = 0.45;
+        b.phaseTimer = 0.36;
         const volleyCount = isBlizzor ? 4 : isMagma ? 3 : 2;
         for (let k = 0; k < volleyCount; k++) {
           const angleOffset = (k - (volleyCount - 1) / 2) * 0.24;
-          const speed = isBlizzor ? 265 : isMagma ? 245 : 220;
+          const speed = isBlizzor ? 320 : isMagma ? 295 : 265;
           this.enemyProjectiles.push({
             id: this.nextId++,
             x: b.x + b.w / 2 + b.dir * 26,
@@ -1563,7 +1619,7 @@ export class SnowBrosEngine {
             vx: b.dir * Math.cos(angleOffset) * speed,
             vy: Math.sin(angleOffset) * speed - 35,
             radius: 8,
-            life: 2.2,
+            life: 2.0,
             color: isIceBoss ? '#22d3ee' : '#f97316',
             kind: isIceBoss ? 'ice' : 'fire',
           });
@@ -1572,7 +1628,7 @@ export class SnowBrosEngine {
     } else if (b.aiPhase === 'breathing') {
       if (b.phaseTimer <= 0) {
         b.aiPhase = 'idle';
-        b.phaseTimer = isBlizzor ? 1.15 : 1.4;
+        b.phaseTimer = isBlizzor ? 0.9 : 1.1;
       }
     }
 
@@ -1652,10 +1708,13 @@ export class SnowBrosEngine {
     for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
       const proj = this.enemyProjectiles[i];
       proj.life -= dt;
+      if (proj.gravity) {
+        proj.vy += proj.gravity * dt;
+      }
       proj.x += proj.vx * dt;
       proj.y += proj.vy * dt;
 
-      let remove = proj.life <= 0;
+      let remove = proj.life <= 0 || proj.y > FLOOR_Y;
       if (proj.x < WALL_THICKNESS || proj.x > PLAYFIELD_WIDTH - WALL_THICKNESS) {
         remove = true;
       }
@@ -1689,13 +1748,13 @@ export class SnowBrosEngine {
     const roll = Math.random();
     let kind: PickupKind | null = null;
 
-    if (chainCount >= 3 || roll < 0.24) {
+    if (chainCount >= 3 || roll < 0.34) {
       const pRoll = Math.random();
       if (pRoll < 0.32) kind = 'potion_red';
       else if (pRoll < 0.64) kind = 'potion_blue';
       else if (pRoll < 0.9) kind = 'potion_yellow';
       else kind = 'potion_green';
-    } else if (roll < 0.72) {
+    } else if (roll < 0.78) {
       if (chainCount >= 2) kind = Math.random() < 0.5 ? 'gem' : 'crown';
       else kind = Math.random() < 0.6 ? 'sushi' : 'cake';
     }
@@ -1727,7 +1786,16 @@ export class SnowBrosEngine {
         continue;
       }
 
-      item.vy = Math.min(820, item.vy + GRAVITY * dt);
+      // Smooth close-range pickup magnet pull toward Nick
+      const dx = p.x + p.w / 2 - (item.x + item.w / 2);
+      const dy = p.y + p.h / 2 - (item.y + item.h / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1 && dist < 56) {
+        item.x += (dx / dist) * 240 * dt;
+        item.y += (dy / dist) * 240 * dt;
+      }
+
+      item.vy = Math.min(880, item.vy + GRAVITY * dt);
       item.x += item.vx * dt;
       if (item.onGround) item.vx *= 0.85;
 
@@ -1769,27 +1837,27 @@ export class SnowBrosEngine {
 
     switch (item.kind) {
       case 'potion_red':
-        p.speedLevel = Math.min(3, p.speedLevel + 1);
+        p.speedLevel = Math.min(5, p.speedLevel + 1);
         this.addScore(1000, cx, cy, '#fca5a5', 1.05);
-        this.spawnFloatingText(cx, cy - 16, 'SPEED UP!', '#f87171', 1.05);
+        this.spawnFloatingText(cx, cy - 16, `SPEED LV.${p.speedLevel}!`, '#f87171', 1.05);
         soundEngine.pickupPotion();
         break;
       case 'potion_blue':
-        p.powerLevel = Math.min(3, p.powerLevel + 1);
+        p.powerLevel = Math.min(5, p.powerLevel + 1);
         this.addScore(1000, cx, cy, '#7dd3fc', 1.05);
-        this.spawnFloatingText(cx, cy - 16, 'POWER UP!', '#38bdf8', 1.05);
+        this.spawnFloatingText(cx, cy - 16, `POWER LV.${p.powerLevel}!`, '#38bdf8', 1.05);
         soundEngine.pickupPotion();
         break;
       case 'potion_yellow':
-        p.rangeLevel = Math.min(3, p.rangeLevel + 1);
+        p.rangeLevel = Math.min(5, p.rangeLevel + 1);
         this.addScore(1000, cx, cy, '#fde047', 1.05);
-        this.spawnFloatingText(cx, cy - 16, 'RANGE UP!', '#facc15', 1.05);
+        this.spawnFloatingText(cx, cy - 16, `RANGE LV.${p.rangeLevel}!`, '#facc15', 1.05);
         soundEngine.pickupPotion();
         break;
       case 'potion_green':
-        p.giantTimer = 7.5;
+        p.giantTimer = 9.0;
         this.addScore(2000, cx, cy, '#86efac', 1.15);
-        this.spawnFloatingText(cx, cy - 18, 'FROST GIANT!', '#4ade80', 1.2);
+        this.spawnFloatingText(cx, cy - 18, 'HYPER FROST GIANT!', '#4ade80', 1.2);
         soundEngine.pickupPotion();
         break;
       case 'sushi':
@@ -1922,7 +1990,7 @@ export class SnowBrosEngine {
       kind === 'gobbo'
         ? '#f87171'
         : kind === 'spitfire'
-          ? '#c084fc'
+          ? '#fb923c'
           : kind === 'zippy'
             ? '#4ade80'
             : '#60a5fa';
@@ -2016,6 +2084,7 @@ export class SnowBrosEngine {
       bossHp: this.boss ? this.boss.hp : 0,
       bossMaxHp: this.boss ? this.boss.maxHp : 0,
       hurryUp: this.hurryUpSpawned,
+      ghostActive: this.enemies.some((e) => e.kind === 'ghost'),
       stageTime: this.stageTime,
       comboBest: this.comboBest,
       enemiesCrushedTotal: this.enemiesCrushedTotal,
@@ -2032,8 +2101,12 @@ export class SnowBrosEngine {
       shakeY = (Math.random() - 0.5) * 2 * mag;
     }
 
-    const renderScale = this.canvas.width / PLAYFIELD_WIDTH || 1;
-    this.ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+    const scaleX = this.canvas.width / PLAYFIELD_WIDTH || 1;
+    const scaleY = this.canvas.height / PLAYFIELD_HEIGHT || 1;
+    const renderScale = 2;
+    this.ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'medium';
 
     renderArena(this.ctx, {
       stage: this.stage,
@@ -2053,7 +2126,7 @@ export class SnowBrosEngine {
       floorBannerTimer: this.floorBannerTimer,
       floorClearBannerTimer: this.floorClearBannerTimer,
       bonusRainActive: this.bonusRainActive,
-      transitionProgress: this.transitionTimer > 0 ? 1 - this.transitionTimer / 0.5 : 0,
+      transitionProgress: this.transitionTimer > 0 ? 1 - this.transitionTimer / 0.32 : 0,
       renderScale,
     });
   }

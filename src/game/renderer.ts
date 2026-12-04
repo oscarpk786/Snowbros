@@ -112,21 +112,26 @@ function bakeBackdropLayer(ctx: CanvasRenderingContext2D, stage: StageConfig): v
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT);
 
-  // Subtle upper cosmic nebula wash
-  const nebula = ctx.createRadialGradient(240, 120, 20, 260, 140, 420);
-  nebula.addColorStop(0, 'rgba(56, 189, 248, 0.11)');
+  // Subtle upper cosmic nebula wash varied per stage
+  const nebulaX = 160 + ((stage.id * 97) % 480);
+  const nebulaY = 95 + ((stage.id * 43) % 75);
+  const nebula = ctx.createRadialGradient(nebulaX, nebulaY, 20, nebulaX + 20, nebulaY + 20, 420);
+  nebula.addColorStop(0, `${palette.accentGlow}22`);
   nebula.addColorStop(0.5, 'rgba(99, 102, 241, 0.06)');
   nebula.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = nebula;
   ctx.fillRect(0, 0, PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT);
 
   // 2. Photorealistic Full Moon with atmospheric bloom & subtle maria craters
-  const moonX = 656;
-  const moonY = 98;
+  const moonOnLeft = stage.id % 2 === 0;
+  const moonX = moonOnLeft
+    ? 112 + ((stage.id * 29) % 105)
+    : 585 + ((stage.id * 31) % 105);
+  const moonY = 78 + ((stage.id * 17) % 42);
   const moonHalo = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 155);
   moonHalo.addColorStop(0, 'rgba(224, 242, 254, 0.55)');
   moonHalo.addColorStop(0.3, 'rgba(186, 230, 253, 0.22)');
-  moonHalo.addColorStop(0.65, 'rgba(56, 189, 248, 0.06)');
+  moonHalo.addColorStop(0.65, `${palette.accentGlow}14`);
   moonHalo.addColorStop(1, 'rgba(56, 189, 248, 0)');
   ctx.fillStyle = moonHalo;
   ctx.beginPath();
@@ -543,12 +548,11 @@ export function renderArena(ctx: CanvasRenderingContext2D, state: RenderState): 
 
   // 2. Live Shimmering Northern Lights Aurora Ribbon
   ctx.save();
-  ctx.globalCompositeOperation = 'screen';
   const auroraGrad = ctx.createLinearGradient(0, 20, PLAYFIELD_WIDTH, 195);
   auroraGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-  auroraGrad.addColorStop(0.28, 'rgba(34, 211, 238, 0.14)');
-  auroraGrad.addColorStop(0.55, 'rgba(167, 139, 250, 0.12)');
-  auroraGrad.addColorStop(0.8, 'rgba(52, 211, 153, 0.1)');
+  auroraGrad.addColorStop(0.28, 'rgba(34, 211, 238, 0.16)');
+  auroraGrad.addColorStop(0.55, 'rgba(167, 139, 250, 0.14)');
+  auroraGrad.addColorStop(0.8, 'rgba(52, 211, 153, 0.12)');
   auroraGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
   ctx.fillStyle = auroraGrad;
   ctx.beginPath();
@@ -729,12 +733,14 @@ export function renderArena(ctx: CanvasRenderingContext2D, state: RenderState): 
   for (let i = 0; i < state.ambientFlakes.length; i += 5) {
     const flake = state.ambientFlakes[i];
     const br = flake.r * 2.2;
-    const bokeh = ctx.createRadialGradient(flake.x, flake.y, 0.2, flake.x, flake.y, br);
-    bokeh.addColorStop(0, `rgba(240, 249, 255, ${flake.alpha * 0.6})`);
-    bokeh.addColorStop(1, 'rgba(224, 242, 254, 0)');
-    ctx.fillStyle = bokeh;
+    ctx.globalAlpha = flake.alpha * 0.25;
+    ctx.fillStyle = '#e0f2fe';
     ctx.beginPath();
     ctx.arc(flake.x, flake.y, br, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = flake.alpha * 0.55;
+    ctx.beginPath();
+    ctx.arc(flake.x, flake.y, br * 0.45, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -812,7 +818,7 @@ export function renderArena(ctx: CanvasRenderingContext2D, state: RenderState): 
     const secsLeft = Math.max(1, Math.ceil(state.floorClearBannerTimer));
     const subtext = state.bonusRainActive
       ? `Grab falling treasure · Next floor in ${secsLeft}s`
-      : stage.id >= 100
+      : stage.id >= 500
         ? `Victory screen in ${secsLeft}s`
         : `Next floor in ${secsLeft}s`;
     ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
@@ -925,7 +931,7 @@ function drawFloorIceReflections(ctx: CanvasRenderingContext2D, state: RenderSta
           : e.kind === 'gobbo'
             ? `rgba(248, 113, 113, ${alpha * 0.85})`
             : e.kind === 'spitfire'
-              ? `rgba(192, 132, 252, ${alpha * 0.85})`
+              ? `rgba(251, 146, 60, ${alpha * 0.85})`
               : e.kind === 'zippy'
                 ? `rgba(74, 222, 128, ${alpha * 0.85})`
                 : `rgba(96, 165, 250, ${alpha * 0.85})`;
@@ -959,16 +965,16 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number)
   const isGiant = p.giantTimer > 0;
   const scale = isGiant ? 1.4 : 1;
 
-  // Realistic Soft Multi-Layer Ground Contact Shadow
+  // Ground Contact Shadow
   if (p.onGround) {
     ctx.save();
-    const shGrad = ctx.createRadialGradient(cx, bottomY, 2, cx, bottomY, 17 * scale);
-    shGrad.addColorStop(0, 'rgba(2, 6, 18, 0.56)');
-    shGrad.addColorStop(0.65, 'rgba(2, 6, 18, 0.25)');
-    shGrad.addColorStop(1, 'rgba(2, 6, 18, 0)');
-    ctx.fillStyle = shGrad;
+    ctx.fillStyle = 'rgba(2, 6, 18, 0.45)';
     ctx.beginPath();
-    ctx.ellipse(cx, bottomY, 17 * scale, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, bottomY, 15 * scale, 4.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(2, 6, 18, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(cx, bottomY, 19 * scale, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -998,204 +1004,307 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number)
     ctx.stroke();
   }
 
+  // Turbo speed-lines when dashing fast or boosted
+  if (Math.abs(p.vx) > 220) {
+    ctx.strokeStyle = p.giantTimer > 0 ? 'rgba(103, 232, 249, 0.55)' : 'rgba(224, 242, 254, 0.48)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, -29);
+    ctx.lineTo(-27, -29);
+    ctx.moveTo(-16, -20);
+    ctx.lineTo(-32, -20);
+    ctx.moveTo(-14, -11);
+    ctx.lineTo(-25, -11);
+    ctx.stroke();
+  }
+
   const isWalking = p.onGround && Math.abs(p.vx) > 15;
   const stride = isWalking ? Math.sin(p.walkCycle * 15) : 0;
-  const step = stride * 4.8;
-  const bob = isWalking ? Math.abs(stride) * -1.5 : Math.sin(time * 4) * 0.55;
+  const step = stride * 5.2;
+  const bob = isWalking ? Math.abs(stride) * -1.6 : Math.sin(time * 4) * 0.5;
   const isThrowing = p.shootCooldown > 0.09;
   const isJumpingUp = !p.onGround && p.vy < -30;
   const isFalling = !p.onGround && p.vy > 60;
   const isBlinking = (time % 3.6) < 0.11;
-  const lean = Math.max(-0.1, Math.min(0.1, (p.vx * p.facing) / 2500));
+  const lean = Math.max(-0.11, Math.min(0.11, (p.vx * p.facing) / 2300));
   const outline = '#09132a';
 
   ctx.translate(0, bob);
   ctx.rotate(lean);
 
-  // 1. Insulated Winter Snow Boots with White Fur Cuffs & Tread Soles
+  // 1. Fluttering Knitted Crimson Scarf Tail (iconic real Snow Bros Nick!)
+  const scarfWave = Math.sin(time * 11 + p.walkCycle * 6) * 2.5 + (isWalking ? -2 : 0);
+  const scarfGrad = ctx.createLinearGradient(-18, -28, -5, -16);
+  scarfGrad.addColorStop(0, '#f87171');
+  scarfGrad.addColorStop(0.5, '#dc2626');
+  scarfGrad.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = scarfGrad;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(-8, -23);
+  ctx.quadraticCurveTo(-15, -24 + scarfWave * 0.5, -19.5, -18 + scarfWave);
+  ctx.lineTo(-16.5, -14 + scarfWave);
+  ctx.quadraticCurveTo(-12, -18 + scarfWave * 0.4, -7, -19.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 2. Insulated Lace-Up Snow Boots with Fur Collar & Lugged Tread
   const bootMain = p.speedLevel > 0 ? '#f59e0b' : '#1d4ed8';
-  const bootDark = p.speedLevel > 0 ? '#b45309' : '#1e3a8a';
+  const bootDark = p.speedLevel > 0 ? '#92400e' : '#172554';
   const bootShine = p.speedLevel > 0 ? '#fef08a' : '#93c5fd';
   const jumpFootLift = !p.onGround ? -1.8 : 0;
 
   for (let idx = 0; idx < 2; idx++) {
     const bx = idx === 0 ? -10.5 + step : 1.5 - step;
     const footLift = isWalking
-      ? Math.max(0, idx === 0 ? stride : -stride) * -2.2
+      ? Math.max(0, idx === 0 ? stride : -stride) * -2.3
       : jumpFootLift;
-    const by = -8 + footLift;
+    const by = -8.5 + footLift;
 
-    const bGrad = ctx.createLinearGradient(bx, by, bx, by + 8);
+    // Articulated leg ankle
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(bx + 2, by - 3.5, 5.8, 4);
+
+    // Sculpted toe-cap snow boot
+    const bGrad = ctx.createLinearGradient(bx, by, bx, by + 8.5);
     bGrad.addColorStop(0, bootShine);
     bGrad.addColorStop(0.28, bootMain);
     bGrad.addColorStop(1, bootDark);
     ctx.fillStyle = bGrad;
-    drawRoundedRect(ctx, bx, by, 9.8, 7.8, 3.6);
+    ctx.beginPath();
+    ctx.moveTo(bx + 0.8, by);
+    ctx.lineTo(bx + 7.5, by);
+    ctx.quadraticCurveTo(bx + 11.2, by + 2.5, bx + 10.5, by + 6.5);
+    ctx.lineTo(bx + 0.5, by + 6.5);
+    ctx.quadraticCurveTo(bx - 0.3, by + 3, bx + 0.8, by);
+    ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.3;
+    ctx.lineWidth = 1.25;
     ctx.stroke();
 
-    // Rubber sole tread
+    // Lugged rubber sole
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(bx + 1, by + 6, 7.8, 1.8);
-    // White fur cuff trim
+    ctx.fillRect(bx + 0.5, by + 6, 10, 2.2);
+
+    // Boot lace highlight
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(bx + 4.5, by + 1.5);
+    ctx.lineTo(bx + 7.2, by + 2.2);
+    ctx.moveTo(bx + 4.8, by + 3.2);
+    ctx.lineTo(bx + 7.8, by + 3.8);
+    ctx.stroke();
+
+    // White shearling fur cuff
     ctx.fillStyle = '#f8fafc';
-    drawRoundedRect(ctx, bx + 0.5, by - 1.2, 8.6, 2.6, 1.2);
+    drawRoundedRect(ctx, bx + 0.4, by - 1.8, 8.2, 2.8, 1.3);
     ctx.fill();
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
   }
 
-  // 2. Back Wool Mitten Arm
+  // 3. Back Mitten Arm with Sleeve Cuff
   const backArmY = isJumpingUp ? -21.5 : isFalling ? -20.5 : -16 - step * 0.35;
-  const backArmGrad = ctx.createRadialGradient(-11, backArmY - 1, 1, -10, backArmY, 4.5);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.ellipse(-8.5, backArmY - 1, 3.2, 2.4, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  const backArmGrad = ctx.createRadialGradient(-11, backArmY - 1, 0.8, -10.5, backArmY, 4.5);
   backArmGrad.addColorStop(0, '#ffffff');
   backArmGrad.addColorStop(1, '#94a3b8');
   ctx.fillStyle = backArmGrad;
-  ctx.strokeStyle = outline;
-  ctx.lineWidth = 1.3;
   ctx.beginPath();
-  ctx.arc(-10, backArmY, 4.3, 0, Math.PI * 2);
+  ctx.arc(-10.5, backArmY, 4.1, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // 3. Volumetric 3D Snowman Torso + Cool Rim Light
-  const bellyGrad = ctx.createRadialGradient(-2, -18, 2, 0, -15, 13);
+  // 4. Sculpted 3D Snowman Torso + Cool Moonlight Rim Light
+  const bellyGrad = ctx.createRadialGradient(-2.5, -18, 2, 0, -15, 13.5);
   bellyGrad.addColorStop(0, '#ffffff');
-  bellyGrad.addColorStop(0.7, '#eef4fb');
-  bellyGrad.addColorStop(1, '#b8c9de');
+  bellyGrad.addColorStop(0.65, '#eef5fc');
+  bellyGrad.addColorStop(1, '#adc1d9');
   ctx.fillStyle = bellyGrad;
   ctx.beginPath();
-  ctx.ellipse(0, -15.5, 11.6, 10.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -15.5, 11.8, 10.6, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  // 4. Denim Blue Dungarees / Overalls with Stitching, Bib & Brass Buttons
+  // Cool sky rim light on back contour
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(0, -15.5, 10.4, Math.PI * 0.72, Math.PI * 1.32);
+  ctx.stroke();
+
+  // 5. Realistic Denim Overalls with Pocket Fold, Waistband & Brass Rivets
   const overallGrad = ctx.createLinearGradient(-11, -22, 11, -6);
   overallGrad.addColorStop(0, '#60a5fa');
-  overallGrad.addColorStop(0.4, '#2563eb');
-  overallGrad.addColorStop(1, '#1e3a8a');
+  overallGrad.addColorStop(0.42, '#2563eb');
+  overallGrad.addColorStop(1, '#172554');
   ctx.fillStyle = overallGrad;
   ctx.beginPath();
-  ctx.moveTo(-10.6, -17.2);
-  ctx.lineTo(10.6, -17.2);
-  ctx.quadraticCurveTo(11.6, -7, 8, -6.5);
-  ctx.lineTo(-8, -6.5);
-  ctx.quadraticCurveTo(-11.6, -7, -10.6, -17.2);
+  ctx.moveTo(-10.8, -17.2);
+  ctx.lineTo(10.8, -17.2);
+  ctx.quadraticCurveTo(11.8, -6.8, 8.2, -6.2);
+  ctx.lineTo(-8.2, -6.2);
+  ctx.quadraticCurveTo(-11.8, -6.8, -10.8, -17.2);
   ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Bib & shoulder straps
-  ctx.fillStyle = '#2563eb';
-  drawRoundedRect(ctx, -6.5, -23.5, 14, 8, 2.2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Denim pocket & stitching line
-  ctx.strokeStyle = 'rgba(147, 197, 253, 0.55)';
-  ctx.lineWidth = 0.85;
-  ctx.strokeRect(-4, -15, 9, 5.5);
-
-  // Gleaming 3D Brass Buttons
-  for (const bx of [-3.5, 4.5]) {
-    const btnGrad = ctx.createRadialGradient(bx - 0.5, -21, 0.2, bx, -20.5, 1.7);
-    btnGrad.addColorStop(0, '#fef08a');
-    btnGrad.addColorStop(0.7, '#f59e0b');
-    btnGrad.addColorStop(1, '#92400e');
-    ctx.fillStyle = btnGrad;
-    ctx.beginPath();
-    ctx.arc(bx, -20.5, 1.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 5. Front Throwing Mitten Arm + Snow Cuff
-  const frontArmX = isThrowing ? 13.5 : isFalling ? 11.2 : 9.8;
-  const frontArmY = isThrowing ? -18.5 : isJumpingUp ? -21.5 : isFalling ? -19.8 : -15 + step * 0.35;
-  const fArmGrad = ctx.createRadialGradient(frontArmX - 1.2, frontArmY - 1.2, 1, frontArmX, frontArmY, 4.8);
-  fArmGrad.addColorStop(0, p.powerLevel > 0 ? '#cffafe' : '#ffffff');
-  fArmGrad.addColorStop(1, p.powerLevel > 0 ? '#22d3ee' : '#cbd5e1');
-  ctx.fillStyle = fArmGrad;
-  ctx.beginPath();
-  ctx.arc(frontArmX, frontArmY, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.3;
   ctx.stroke();
 
-  // 6. Volumetric 3D Snowman Head + Collar Contact Occlusion Shadow
-  const headGrad = ctx.createRadialGradient(-2.5, -34.5, 2, 0, -29.5, 13.5);
-  headGrad.addColorStop(0, '#ffffff');
-  headGrad.addColorStop(0.68, '#f1f6fc');
-  headGrad.addColorStop(1, '#b6c7dc');
-  ctx.fillStyle = headGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, -29.5, 12, 10.8, 0, 0, Math.PI * 2);
+  // Overalls bib & straps
+  ctx.fillStyle = '#2563eb';
+  drawRoundedRect(ctx, -6.5, -23.5, 14, 7.8, 2.2);
   ctx.fill();
-  ctx.strokeStyle = outline;
-  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Soft shadow cast by hat brim onto forehead
-  ctx.fillStyle = 'rgba(30, 58, 138, 0.14)';
+  // Denim pocket & double stitch seams
+  ctx.strokeStyle = 'rgba(191, 219, 254, 0.6)';
+  ctx.lineWidth = 0.85;
+  drawRoundedRect(ctx, -3.5, -15.5, 8.5, 5.2, 1.2);
+  ctx.stroke();
   ctx.beginPath();
-  ctx.ellipse(0, -33.5, 10.5, 2.2, 0, 0, Math.PI);
+  ctx.moveTo(-9.5, -16.2);
+  ctx.lineTo(9.5, -16.2);
+  ctx.stroke();
+
+  // 3D Brass Buttons
+  for (const bx of [-3.5, 4.5]) {
+    const btnGrad = ctx.createRadialGradient(bx - 0.5, -21, 0.2, bx, -20.5, 1.7);
+    btnGrad.addColorStop(0, '#fef08a');
+    btnGrad.addColorStop(0.65, '#f59e0b');
+    btnGrad.addColorStop(1, '#92400e');
+    ctx.fillStyle = btnGrad;
+    ctx.beginPath();
+    ctx.arc(bx, -20.5, 1.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 6. Knitted Crimson Scarf Collar Wrap
+  const collarGrad = ctx.createLinearGradient(-10, -25, 10, -20);
+  collarGrad.addColorStop(0, '#fca5a5');
+  collarGrad.addColorStop(0.45, '#ef4444');
+  collarGrad.addColorStop(1, '#991b1b');
+  ctx.fillStyle = collarGrad;
+  drawRoundedRect(ctx, -10, -24.8, 20, 4.5, 2.2);
+  ctx.fill();
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // 7. Front Articulated Throwing Mitten + Fur Cuff
+  const frontArmX = isThrowing ? 14 : isFalling ? 11.4 : 9.8;
+  const frontArmY = isThrowing ? -18.5 : isJumpingUp ? -21.5 : isFalling ? -19.8 : -15 + step * 0.35;
+  ctx.fillStyle = '#f8fafc';
+  drawRoundedRect(ctx, frontArmX - 6.5, frontArmY - 2.3, 4.2, 4.6, 1.5);
+  ctx.fill();
+  ctx.stroke();
+
+  const fArmGrad = ctx.createRadialGradient(frontArmX - 1.2, frontArmY - 1.2, 0.8, frontArmX, frontArmY, 4.8);
+  fArmGrad.addColorStop(0, p.powerLevel > 0 ? '#cffafe' : '#ffffff');
+  fArmGrad.addColorStop(1, p.powerLevel > 0 ? '#22d3ee' : '#cbd5e1');
+  ctx.fillStyle = fArmGrad;
+  ctx.beginPath();
+  ctx.arc(frontArmX, frontArmY, 4.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Mitten thumb
+  ctx.beginPath();
+  ctx.arc(frontArmX - 1.2, frontArmY - 3.6, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 8. Volumetric 3D Snowman Head
+  const headGrad = ctx.createRadialGradient(-2.8, -34.8, 2, 0, -29.8, 13.8);
+  headGrad.addColorStop(0, '#ffffff');
+  headGrad.addColorStop(0.65, '#f2f7fd');
+  headGrad.addColorStop(1, '#aec2da');
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -29.8, 12.2, 10.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.45;
+  ctx.stroke();
+
+  // Hat brim shadow occlusion
+  ctx.fillStyle = 'rgba(30, 58, 138, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(0, -33.6, 10.6, 2.3, 0, 0, Math.PI);
   ctx.fill();
 
   // Subsurface rosy cheek blush
   for (const [rx, ry, rw] of [
-    [7.2, -26.8, 2.7],
-    [-4.6, -26.8, 2.3],
+    [7.4, -27, 2.7],
+    [-4.6, -27, 2.3],
   ]) {
-    const blush = ctx.createRadialGradient(rx, ry, 0.3, rx, ry, rw);
-    blush.addColorStop(0, 'rgba(251, 113, 133, 0.62)');
-    blush.addColorStop(1, 'rgba(251, 113, 133, 0)');
-    ctx.fillStyle = blush;
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.38)';
     ctx.beginPath();
     ctx.ellipse(rx, ry, rw, rw * 0.65, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Expressive 3D Glossy Eyes + Natural Blink
+  // Expressive 3D Glossy Eyes (Sclera + Deep Iris + Dual Catchlights)
   if (isBlinking) {
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(3.4, -29.8);
-    ctx.lineTo(7.6, -29.8);
-    ctx.moveTo(-2.6, -29.8);
-    ctx.lineTo(1.2, -29.8);
+    ctx.moveTo(3.4, -30);
+    ctx.lineTo(7.6, -30);
+    ctx.moveTo(-2.6, -30);
+    ctx.lineTo(1.2, -30);
     ctx.stroke();
   } else {
     for (const [ex, rx, ry] of [
-      [5.5, 2.2, 3.1],
-      [-0.5, 2.0, 2.9],
+      [5.6, 2.3, 3.2],
+      [-0.4, 2.1, 3.0],
     ]) {
+      // Subtle white sclera rim
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(ex, -30.2, rx + 0.4, ry + 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Deep navy-black iris
       ctx.fillStyle = '#091124';
       ctx.beginPath();
-      ctx.ellipse(ex, -30, rx, ry, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex + 0.25, -30.2, rx * 0.88, ry * 0.9, 0, 0, Math.PI * 2);
       ctx.fill();
       // Primary + secondary catchlight
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(ex + 0.6, -31.2, 0.95, 0, Math.PI * 2);
+      ctx.arc(ex + 0.7, -31.4, 0.95, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.7)';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
       ctx.beginPath();
-      ctx.arc(ex - 0.5, -28.6, 0.45, 0, Math.PI * 2);
+      ctx.arc(ex - 0.4, -28.8, 0.45, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Warm Smile
+  // Sculpted cute button nose & warm smile
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+  ctx.beginPath();
+  ctx.arc(3.5, -28.2, 1.35, 0, Math.PI * 2);
+  ctx.fill();
   ctx.strokeStyle = '#334155';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.arc(3.0, -26.3, 2.2, 0.15, Math.PI - 0.15);
+  ctx.arc(3.1, -26.5, 2.1, 0.15, Math.PI - 0.15);
   ctx.stroke();
 
-  // 7. Knitted Pointed Blue Snow Bros Hat + Ribbed Wool Cuff + Multi-Tuft Pom-Pom
+  // 9. Knitted Pointed Blue Snow Bros Hat + Ribbed Wool Cuff + Pom-Pom
   const hatSway = Math.sin(time * 8 + p.walkCycle * 5) * 1.4 + (isFalling ? -2.2 : 0);
   const capGrad = ctx.createLinearGradient(-12, -49, 10, -34);
   capGrad.addColorStop(0, '#93c5fd');
@@ -1203,18 +1312,18 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number)
   capGrad.addColorStop(1, '#1e3a8a');
   ctx.fillStyle = capGrad;
   ctx.beginPath();
-  ctx.moveTo(-11.8, -35);
-  ctx.quadraticCurveTo(-11, -46.5, -2, -47.8);
+  ctx.moveTo(-11.8, -35.2);
+  ctx.quadraticCurveTo(-11, -46.8, -2, -48);
   ctx.quadraticCurveTo(-13.5, -49.5, -15.5, -43 + hatSway);
-  ctx.quadraticCurveTo(-6, -42, 11.8, -35);
+  ctx.quadraticCurveTo(-6, -42, 11.8, -35.2);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  // Subtle knitted seam lines on hat
-  ctx.strokeStyle = 'rgba(191, 219, 254, 0.25)';
+  // Knitted seam ridges on hat
+  ctx.strokeStyle = 'rgba(191, 219, 254, 0.28)';
   ctx.lineWidth = 0.9;
   ctx.beginPath();
   ctx.moveTo(-6, -38);
@@ -1228,29 +1337,28 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number)
   brimGrad.addColorStop(0, '#ffffff');
   brimGrad.addColorStop(1, '#cbd5e1');
   ctx.fillStyle = brimGrad;
-  drawRoundedRect(ctx, -12.6, -37.5, 25.2, 5.2, 2.6);
+  drawRoundedRect(ctx, -12.6, -37.8, 25.2, 5.2, 2.6);
   ctx.fill();
   ctx.strokeStyle = outline;
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.35;
   ctx.stroke();
 
-  // Ribbed knit grooves on brim
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.48)';
   ctx.lineWidth = 0.8;
   for (let gx = -9; gx <= 9; gx += 4.5) {
     ctx.beginPath();
-    ctx.moveTo(gx, -37);
-    ctx.lineTo(gx, -32.8);
+    ctx.moveTo(gx, -37.2);
+    ctx.lineTo(gx, -33);
     ctx.stroke();
   }
 
-  // Fluffy White Pom-Pom Bobble
+  // Multi-Tuft White Pom-Pom Bobble
   const pomGrad = ctx.createRadialGradient(-16.5, -44.5 + hatSway, 1, -15.2, -43 + hatSway, 4.6);
   pomGrad.addColorStop(0, '#ffffff');
   pomGrad.addColorStop(1, '#cbd5e1');
   ctx.fillStyle = pomGrad;
   ctx.beginPath();
-  ctx.arc(-15.2, -43 + hatSway, 4.4, 0, Math.PI * 2);
+  ctx.arc(-15.2, -43 + hatSway, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.3;
@@ -1263,15 +1371,12 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, time: number): 
   const cx = e.x + e.w / 2;
   const bottomY = e.y + e.h;
 
-  // Soft Radial Contact Shadow
+  // Ground Contact Shadow
   if (e.onGround) {
     ctx.save();
-    const shGrad = ctx.createRadialGradient(cx, bottomY, 2, cx, bottomY, e.w * 0.56);
-    shGrad.addColorStop(0, 'rgba(2, 6, 18, 0.52)');
-    shGrad.addColorStop(1, 'rgba(2, 6, 18, 0)');
-    ctx.fillStyle = shGrad;
+    ctx.fillStyle = 'rgba(2, 6, 18, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(cx, bottomY, e.w * 0.56, 4.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, bottomY, e.w * 0.5, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -1342,14 +1447,14 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, time: number): 
       ctx.fill();
     }
 
-    // Refracted monster core silhouette inside ice shell
+    // Refracted monster silhouette inside ice shell
     ctx.fillStyle =
       e.kind === 'gobbo'
         ? 'rgba(220, 38, 38, 0.34)'
         : e.kind === 'spitfire'
-          ? 'rgba(147, 51, 234, 0.34)'
+          ? 'rgba(249, 115, 22, 0.34)'
           : e.kind === 'zippy'
-            ? 'rgba(22, 163, 74, 0.34)'
+            ? 'rgba(34, 197, 94, 0.34)'
             : 'rgba(37, 99, 235, 0.34)';
     ctx.beginPath();
     ctx.arc(0, 1, radius * 0.5, 0, Math.PI * 2);
@@ -1361,7 +1466,6 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, time: number): 
     ctx.arc(4, -1, 2.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glossy specular crescent
     ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     ctx.beginPath();
     ctx.ellipse(-radius * 0.36, -radius * 0.36, radius * 0.27, radius * 0.14, -0.7, 0, Math.PI * 2);
@@ -1376,368 +1480,696 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, time: number): 
   ctx.translate(cx, bottomY);
   ctx.scale(e.dir * e.squashX, e.squashY);
 
-  const step = e.onGround && Math.abs(e.vx) > 8 ? Math.sin(e.walkCycle * 12) * 3 : 0;
+  const stride = e.onGround && Math.abs(e.vx) > 8 ? Math.sin(e.walkCycle * 12) : 0;
+  const step = stride * 3.2;
+  const walkBob = e.onGround && Math.abs(e.vx) > 8 ? Math.abs(stride) * -1.2 : Math.sin(time * 4 + e.id) * 0.45;
+  const ink = '#091124';
 
+  // ── GHOST: Sculpted Jack-o'-Lantern Wraith with Spectral Robes & Clawed Hands ──
   if (e.kind === 'ghost') {
-    const bob = Math.sin(time * 6) * 4;
+    const bob = Math.sin(time * 5.5) * 4;
+    const cloakFlutter = Math.sin(time * 9) * 2.2;
     ctx.translate(0, bob);
     const stunned = e.ghostStunTimer > 0;
-    const outline = '#1a0b24';
+    const outline = '#160924';
 
-    // Ectoplasm aura
+    // Ectoplasm halo
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const gAura = ctx.createRadialGradient(0, -18, 4, 0, -18, 24);
-    gAura.addColorStop(0, stunned ? 'rgba(56, 189, 248, 0.28)' : 'rgba(249, 115, 22, 0.26)');
+    const gAura = ctx.createRadialGradient(0, -18, 4, 0, -18, 25);
+    gAura.addColorStop(0, stunned ? 'rgba(56, 189, 248, 0.3)' : 'rgba(249, 115, 22, 0.28)');
     gAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = gAura;
     ctx.beginPath();
-    ctx.arc(0, -18, 24, 0, Math.PI * 2);
+    ctx.arc(0, -18, 25, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Shaded velvet ghostly cloak
-    const cloakGrad = ctx.createLinearGradient(0, -12, 0, 4);
-    cloakGrad.addColorStop(0, stunned ? '#475569' : '#4c1d95');
-    cloakGrad.addColorStop(1, stunned ? '#1e293b' : '#2e1065');
+    // Tattered layered spectral velvet cloak
+    const cloakGrad = ctx.createLinearGradient(0, -13, 0, 5);
+    cloakGrad.addColorStop(0, stunned ? '#64748b' : '#6d28d9');
+    cloakGrad.addColorStop(0.5, stunned ? '#334155' : '#4c1d95');
+    cloakGrad.addColorStop(1, stunned ? '#0f172a' : '#1e1b4b');
     ctx.fillStyle = cloakGrad;
     ctx.beginPath();
-    ctx.moveTo(-12.5, -10);
-    ctx.lineTo(-15.5, 2.5);
-    ctx.lineTo(-7, -3);
-    ctx.lineTo(0, 3.5);
-    ctx.lineTo(7, -3);
-    ctx.lineTo(15.5, 2.5);
-    ctx.lineTo(12.5, -10);
+    ctx.moveTo(-13, -11);
+    ctx.lineTo(-16.5 - cloakFlutter * 0.5, 3.5);
+    ctx.lineTo(-9, -2.5);
+    ctx.lineTo(-2, 4.5 + cloakFlutter * 0.4);
+    ctx.lineTo(5, -2.5);
+    ctx.lineTo(15.5 + cloakFlutter * 0.4, 3);
+    ctx.lineTo(12.5, -11);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = outline;
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Carved glowing Jack-o'-lantern head
-    const pumpGrad = ctx.createRadialGradient(-4, -23, 2, 0, -19, 16);
-    pumpGrad.addColorStop(0, stunned ? '#bae6fd' : '#fdba74');
-    pumpGrad.addColorStop(0.55, stunned ? '#60a5fa' : '#f97316');
-    pumpGrad.addColorStop(1, stunned ? '#1d4ed8' : '#9a3412');
-    ctx.fillStyle = pumpGrad;
+    // Cloak fold shadow lines
+    ctx.strokeStyle = 'rgba(196, 181, 253, 0.28)';
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.ellipse(0, -19, 14.5, 13.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.5;
+    ctx.moveTo(-5, -10);
+    ctx.lineTo(-7, 0);
+    ctx.moveTo(4, -10);
+    ctx.lineTo(6, 0);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(124, 45, 18, 0.45)';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.ellipse(0, -19, 6.5, 13, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // Reaching skeletal spectral hands
+    for (const [hx, hy] of [
+      [13.5, -9],
+      [-11.5, -11],
+    ]) {
+      ctx.fillStyle = stunned ? '#cbd5e1' : '#e2e8f0';
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 3.2, 2.2, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = '#16a34a';
+    // Carved 3D Multi-Lobed Pumpkin Head
+    for (const [lx, rx] of [
+      [-5.5, 10],
+      [5.5, 10],
+      [0, 8.5],
+    ]) {
+      const pumpGrad = ctx.createRadialGradient(-3, -23, 1.5, lx * 0.3, -19, 15);
+      pumpGrad.addColorStop(0, stunned ? '#bae6fd' : '#fed7aa');
+      pumpGrad.addColorStop(0.5, stunned ? '#60a5fa' : '#f97316');
+      pumpGrad.addColorStop(1, stunned ? '#1e3a8a' : '#7c2d12');
+      ctx.fillStyle = pumpGrad;
+      ctx.beginPath();
+      ctx.ellipse(lx, -19, rx, 13.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
+
+    // Gnarled woody stem & curly vine tendril
+    ctx.fillStyle = '#15803d';
     ctx.beginPath();
-    ctx.moveTo(-2.5, -32);
-    ctx.quadraticCurveTo(-1, -39, 4, -37);
-    ctx.lineTo(2, -32);
+    ctx.moveTo(-2.5, -31.5);
+    ctx.quadraticCurveTo(-1, -39.5, 4.5, -37.5);
+    ctx.lineTo(2.5, -31.5);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = outline;
     ctx.lineWidth = 1.2;
     ctx.stroke();
-
-    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(-8, -23);
-    ctx.lineTo(-2, -20);
-    ctx.lineTo(-7, -17);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(8, -23);
-    ctx.lineTo(2, -20);
-    ctx.lineTo(7, -17);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-8, -13);
-    ctx.lineTo(-4, -10.5);
-    ctx.lineTo(0, -13.5);
-    ctx.lineTo(4, -10.5);
-    ctx.lineTo(8, -13);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-
-  const ink = '#0f172a';
-
-  if (e.kind === 'gobbo') {
-    // Red Demon (Akuma) with 3D sculpted skin, striated horns & gloss eyes
-    ctx.fillStyle = '#7f1d1d';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.4;
-    for (const fx of [-9.5 + step, 2 - step]) {
-      drawRoundedRect(ctx, fx, -6.5, 8, 6.5, 2.5);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    const bodyGrad = ctx.createRadialGradient(-4, -23, 2, 0, -16, 17);
-    if (e.hitFlashTimer > 0) {
-      bodyGrad.addColorStop(0, '#ffffff');
-      bodyGrad.addColorStop(1, '#fecaca');
-    } else {
-      bodyGrad.addColorStop(0, '#fda4af');
-      bodyGrad.addColorStop(0.45, '#ef4444');
-      bodyGrad.addColorStop(1, '#881337');
-    }
-    ctx.fillStyle = bodyGrad;
-    drawRoundedRect(ctx, -12.5, -29, 25, 23.5, 9.5);
-    ctx.fill();
+    ctx.arc(-4.5, -34, 2.2, 0.4, Math.PI * 1.6);
     ctx.stroke();
 
-    const bellyGrad = ctx.createRadialGradient(1, -15, 1, 2, -13, 7);
-    bellyGrad.addColorStop(0, '#fffbeb');
-    bellyGrad.addColorStop(1, '#fde68a');
-    ctx.fillStyle = bellyGrad;
-    ctx.beginPath();
-    ctx.ellipse(2, -13, 6.6, 6.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Striated curved ivory devil horns
-    const hornGrad = ctx.createLinearGradient(-10, -37, 10, -28);
-    hornGrad.addColorStop(0, '#fef9c3');
-    hornGrad.addColorStop(1, '#eab308');
-    ctx.fillStyle = hornGrad;
-    ctx.beginPath();
-    ctx.moveTo(-7.5, -27.5);
-    ctx.quadraticCurveTo(-13, -34, -9, -37.5);
-    ctx.lineTo(-3, -29);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(6.5, -27.5);
-    ctx.quadraticCurveTo(12, -34, 9.5, -37.5);
-    ctx.lineTo(2.5, -29);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Glossy sclera + iris + specular dot
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(5, -21, 3.8, 4.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(-2, -21, 3.3, 3.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(6, -21, 1.7, 0, Math.PI * 2);
-    ctx.arc(-1, -21, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(6.2, -22.2, 1.1, 1.1);
-    ctx.fillRect(-0.8, -22.2, 1.0, 1.0);
-
-    // Shadowed jaw with gleaming fangs
-    ctx.fillStyle = '#450a0a';
-    ctx.beginPath();
-    ctx.arc(2.5, -15, 5.2, 0, Math.PI);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(-1, -15);
-    ctx.lineTo(0.5, -12.3);
-    ctx.lineTo(2, -15);
-    ctx.moveTo(4, -15);
-    ctx.lineTo(5.5, -12.3);
-    ctx.lineTo(7, -15);
-    ctx.fill();
-  } else if (e.kind === 'spitfire') {
-    const puff = e.aiPhase === 'windup' ? 1 + 0.22 * Math.sin(time * 28) : 1;
-    ctx.fillStyle = '#4c1d95';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.4;
-    for (const fx of [-10 + step, 2 - step]) {
-      drawRoundedRect(ctx, fx, -6.5, 8, 6.5, 2.5);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Golden dorsal crest spines
-    ctx.fillStyle = '#facc15';
-    for (const sy of [-28, -22, -16]) {
+    // Glowing candle-lit carved eyes & nose
+    const glowColor = stunned ? '#e0f2fe' : '#fef08a';
+    const rimColor = stunned ? '#38bdf8' : '#ea580c';
+    ctx.fillStyle = glowColor;
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = 1;
+    for (const tri of [
+      [[-8.5, -23], [-2, -20], [-7.5, -17]],
+      [[8.5, -23], [2, -20], [7.5, -17]],
+      [[0, -18.8], [-1.8, -16], [1.8, -16]],
+    ]) {
       ctx.beginPath();
-      ctx.moveTo(-10, sy + 2);
-      ctx.lineTo(-17, sy - 1);
-      ctx.lineTo(-10, sy - 3);
+      ctx.moveTo(tri[0][0], tri[0][1]);
+      ctx.lineTo(tri[1][0], tri[1][1]);
+      ctx.lineTo(tri[2][0], tri[2][1]);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }
 
-    const spitGrad = ctx.createRadialGradient(-4, -22, 2, 0, -17, 17);
-    if (e.hitFlashTimer > 0) {
-      spitGrad.addColorStop(0, '#ffffff');
-      spitGrad.addColorStop(1, '#e9d5ff');
-    } else {
-      spitGrad.addColorStop(0, '#d8b4fe');
-      spitGrad.addColorStop(0.5, '#9333ea');
-      spitGrad.addColorStop(1, '#4c1d95');
-    }
-    ctx.fillStyle = spitGrad;
+    // Carved jagged grin with glowing inner rim
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.ellipse(0, -17.5, 13 * puff, 13.5, 0, 0, Math.PI * 2);
+    ctx.moveTo(-8, -12.5);
+    ctx.lineTo(-4, -10);
+    ctx.lineTo(0, -13);
+    ctx.lineTo(4, -10);
+    ctx.lineTo(8, -12.5);
+    ctx.stroke();
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+
+    ctx.restore();
+    return;
+  }
+
+  ctx.translate(0, walkBob);
+
+  // ── 1. GOBBO: Real Snow Bros Red Demon (Blue Tunic & Gold-Buckle Belt Costume) ──
+  if (e.kind === 'gobbo') {
+    const isHit = e.hitFlashTimer > 0;
+
+    // Pointed goblin ears peeking out
+    ctx.fillStyle = isHit ? '#ffffff' : '#dc2626';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -24);
+    ctx.lineTo(-16.5, -27.5);
+    ctx.lineTo(-10, -19.5);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Glowing magma throat sac when winding up
-    if (e.aiPhase === 'windup') {
-      const fireSac = ctx.createRadialGradient(7, -14, 1, 7, -14, 6.2 * puff);
-      fireSac.addColorStop(0, '#fef08a');
-      fireSac.addColorStop(0.6, '#f97316');
-      fireSac.addColorStop(1, '#dc2626');
-      ctx.fillStyle = fireSac;
-      ctx.beginPath();
-      ctx.arc(7, -14, 6 * puff, 0, Math.PI * 2);
+    // Cuffed Blue Arcade Demon Boots
+    for (const fx of [-9.5 + step, 2 - step]) {
+      ctx.fillStyle = isHit ? '#fecaca' : '#1e3a8a';
+      drawRoundedRect(ctx, fx, -7.2, 8.2, 7.2, 2.6);
       ctx.fill();
       ctx.stroke();
-    } else {
-      ctx.fillStyle = '#fef3c7';
-      ctx.beginPath();
-      ctx.ellipse(3, -12.5, 6.2, 6.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#facc15';
+      drawRoundedRect(ctx, fx + 0.5, -8.2, 7.2, 2.2, 1);
       ctx.fill();
+      ctx.stroke();
     }
 
-    ctx.fillStyle = '#fef08a';
+    // Back arm + gold wristband
+    ctx.fillStyle = isHit ? '#ffffff' : '#dc2626';
     ctx.beginPath();
-    ctx.arc(5, -23, 3.8, 0, Math.PI * 2);
-    ctx.arc(-1.5, -23, 3.2, 0, Math.PI * 2);
+    ctx.ellipse(-10.5, -14.5 - step * 0.35, 3.4, 4.8, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Plump Scarlet Red Snow Bros Demon Body
+    const bodyGrad = ctx.createRadialGradient(-3.5, -24, 2, 0, -17.5, 17);
+    if (isHit) {
+      bodyGrad.addColorStop(0, '#ffffff');
+      bodyGrad.addColorStop(1, '#fecaca');
+    } else {
+      bodyGrad.addColorStop(0, '#fca5a5');
+      bodyGrad.addColorStop(0.42, '#ef4444');
+      bodyGrad.addColorStop(1, '#991b1b');
+    }
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -18, 12.0, 12.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Real Snow Bros Costume: Royal Cobalt Tunic / Overalls-Shorts + Gold Belt
+    const tunicGrad = ctx.createLinearGradient(-11, -17, 11, -6);
+    tunicGrad.addColorStop(0, '#3b82f6');
+    tunicGrad.addColorStop(0.5, '#1d4ed8');
+    tunicGrad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = tunicGrad;
+    ctx.beginPath();
+    ctx.moveTo(-11.4, -15.8);
+    ctx.quadraticCurveTo(0, -13.5, 11.4, -15.8);
+    ctx.quadraticCurveTo(11.6, -6.4, 0, -5.8);
+    ctx.quadraticCurveTo(-11.6, -6.4, -11.4, -15.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tunic shoulder straps
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(-5.5, -21.5, 3.0, 6.2);
+    ctx.strokeRect(-5.5, -21.5, 3.0, 6.2);
+    ctx.fillRect(4.5, -21.5, 3.0, 6.2);
+    ctx.strokeRect(4.5, -21.5, 3.0, 6.2);
+
+    // Waist leather belt & gleaming gold buckle
+    ctx.fillStyle = '#1e293b';
+    drawRoundedRect(ctx, -11.4, -15.2, 22.8, 3.4, 1.2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fbbf24';
+    drawRoundedRect(ctx, -0.5, -15.6, 5.2, 4.2, 1.0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Twin Classic Curved Ivory-Yellow Horns
+    for (const [bx, cx1, tx, tipY] of [
+      [-6.5, -11, -8.8, -37.2],
+      [5.5, 10, 7.8, -37.2],
+    ]) {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(bx, -28);
+      ctx.quadraticCurveTo(cx1, -33, tx, tipY);
+      ctx.quadraticCurveTo(bx * 0.4, -32, bx * 0.35, -28.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Wide Mischievous Cartoon Eyes & Brow
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(5.3, -22.2, 3.3, 3.7, 0, 0, Math.PI * 2);
+    ctx.ellipse(-1.4, -22.2, 2.9, 3.3, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.ellipse(6, -23, 1.2, 2.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(-1, -23, 1.0, 2.0, 0, 0, Math.PI * 2);
+    ctx.arc(6.1, -22.2, 1.5, 0, Math.PI * 2);
+    ctx.arc(-0.7, -22.2, 1.3, 0, Math.PI * 2);
     ctx.fill();
-  } else if (e.kind === 'zippy') {
-    const crouchY = e.aiPhase === 'jump_crouch' ? 4 : 0;
-    ctx.translate(0, crouchY);
-    ctx.fillStyle = '#14532d';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(6.3, -23.5, 1.0, 1.0);
+
+    // Furrowed expressive brow
+    ctx.strokeStyle = '#450a0a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-4.8, -26.2);
+    ctx.lineTo(1.8, -24.5);
+    ctx.lineTo(8.8, -26.4);
+    ctx.stroke();
+
+    // Cheeky Fanged Demon Grin
+    ctx.fillStyle = '#450a0a';
+    ctx.beginPath();
+    ctx.arc(2.8, -17.2, 4.3, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.4;
-    for (const fx of [-9.5 + step, 2 - step]) {
-      drawRoundedRect(ctx, fx, -6.5, 7.5, 6.5, 2.5);
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-0.3, -17.2);
+    ctx.lineTo(1.1, -14.5);
+    ctx.lineTo(2.4, -17.2);
+    ctx.moveTo(3.6, -17.2);
+    ctx.lineTo(5.0, -14.5);
+    ctx.lineTo(6.3, -17.2);
+    ctx.fill();
+
+    // Front fist + gold wristband cuff
+    ctx.fillStyle = '#fbbf24';
+    drawRoundedRect(ctx, 6.2, -15.5 + step * 0.35, 3.2, 4.4, 1);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isHit ? '#ffffff' : '#ef4444';
+    ctx.beginPath();
+    ctx.ellipse(10.5, -13.3 + step * 0.35, 3.6, 2.7, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+  // ── 2. SPITFIRE: Real Snow Bros Fire Dragon (Crimson & Gold Armor Vest Costume) ──
+  } else if (e.kind === 'spitfire') {
+    const isHit = e.hitFlashTimer > 0;
+    const puff = e.aiPhase === 'windup' ? 1 + 0.2 * Math.sin(time * 28) : 1;
+
+    // Dino tail with gold ring band
+    ctx.fillStyle = isHit ? '#ffffff' : '#ea580c';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -10);
+    ctx.quadraticCurveTo(-18.5, -9, -19.5, -16.5);
+    ctx.quadraticCurveTo(-13.5, -14, -9.5, -15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gold-Cuffed Dragon Boots
+    for (const fx of [-9 + step, 2.2 - step]) {
+      ctx.fillStyle = isHit ? '#fed7aa' : '#7c2d12';
+      drawRoundedRect(ctx, fx, -7, 8, 7, 2.6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      drawRoundedRect(ctx, fx + 0.4, -8, 7.2, 2.0, 1);
       ctx.fill();
       ctx.stroke();
     }
 
-    const zipGrad = ctx.createRadialGradient(-4, -22, 2, 0, -17, 16);
-    if (e.hitFlashTimer > 0) {
+    // Flame-gold dorsal crest spikes
+    ctx.fillStyle = '#facc15';
+    for (const [sx, sy] of [
+      [-10, -27],
+      [-11.5, -21],
+      [-10, -15],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(sx + 2, sy + 2.6);
+      ctx.lineTo(sx - 5.5, sy - 0.5);
+      ctx.lineTo(sx + 2, sy - 2.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Warm Orange-Amber Snow Bros Fire Dragon Body
+    const spitGrad = ctx.createRadialGradient(-3.5, -23, 2, 0, -17.5, 17);
+    if (isHit) {
+      spitGrad.addColorStop(0, '#ffffff');
+      spitGrad.addColorStop(1, '#fed7aa');
+    } else {
+      spitGrad.addColorStop(0, '#fdba74');
+      spitGrad.addColorStop(0.5, '#f97316');
+      spitGrad.addColorStop(1, '#9a3412');
+    }
+    ctx.fillStyle = spitGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -17.5, 12.4 * puff, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Costume: Crimson & Gold Embroidered Dragon Vest + Saffron Sash
+    if (e.aiPhase !== 'windup') {
+      const vestGrad = ctx.createLinearGradient(-10, -17, 10, -6);
+      vestGrad.addColorStop(0, '#dc2626');
+      vestGrad.addColorStop(1, '#7f1d1d');
+      ctx.fillStyle = vestGrad;
+      ctx.beginPath();
+      ctx.moveTo(-11.2, -16);
+      ctx.quadraticCurveTo(0, -13.5, 11.2, -16);
+      ctx.quadraticCurveTo(10.5, -6.5, 0, -6);
+      ctx.quadraticCurveTo(-10.5, -6.5, -11.2, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cream belly stripe inside open vest
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.ellipse(2.5, -11.2, 4.4, 4.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Saffron-gold waist sash
+      ctx.fillStyle = '#facc15';
+      drawRoundedRect(ctx, -10.8, -14.8, 21.6, 3.0, 1.2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      const fireSac = ctx.createRadialGradient(7.2, -13.5, 1, 7.2, -13.5, 6 * puff);
+      fireSac.addColorStop(0, '#fef9c3');
+      fireSac.addColorStop(0.6, '#ef4444');
+      fireSac.addColorStop(1, '#991b1b');
+      ctx.fillStyle = fireSac;
+      ctx.beginPath();
+      ctx.arc(7.2, -13.5, 5.8 * puff, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Snout & Nostril
+    ctx.fillStyle = spitGrad;
+    ctx.beginPath();
+    ctx.ellipse(9 * puff, -19, 5.8, 4.4, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(12.5 * puff, -20.5, 1.05, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive Dino Eyes
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(5.2, -23.5, 3.4, 0, Math.PI * 2);
+    ctx.arc(-1.2, -23.5, 2.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(6.0, -23.5, 1.45, 0, Math.PI * 2);
+    ctx.arc(-0.5, -23.5, 1.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(6.3, -24.7, 0.9, 0.9);
+
+    // Front hand + gold bracer
+    ctx.fillStyle = '#facc15';
+    drawRoundedRect(ctx, 5.5, -14.8 + step * 0.35, 3.0, 3.8, 1);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isHit ? '#ffffff' : '#fb923c';
+    ctx.beginPath();
+    ctx.ellipse(9.4, -13 + step * 0.35, 3.4, 2.5, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+  // ── 3. ZIPPY: Real Snow Bros Green Jumper (Shinobi Gi, Obi Sash & Headband Costume) ──
+  } else if (e.kind === 'zippy') {
+    const isHit = e.hitFlashTimer > 0;
+    const crouchY = e.aiPhase === 'jump_crouch' ? 4.2 : 0;
+    ctx.translate(0, crouchY);
+
+    // Tabi Ninja Boots with White Anklet Wraps
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.3;
+    for (const fx of [-9.5 + step, 2 - step]) {
+      ctx.fillStyle = isHit ? '#bbf7d0' : '#0f172a';
+      drawRoundedRect(ctx, fx, -7, 8.2, 7, 2.8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      drawRoundedRect(ctx, fx + 0.6, -8.2, 7.0, 2.2, 1);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Vibrant Emerald-Lime Hopper Head/Body
+    const zipGrad = ctx.createRadialGradient(-3.5, -22, 2, 0, -17.5, 16);
+    if (isHit) {
       zipGrad.addColorStop(0, '#ffffff');
       zipGrad.addColorStop(1, '#bbf7d0');
     } else {
       zipGrad.addColorStop(0, '#86efac');
-      zipGrad.addColorStop(0.5, '#16a34a');
-      zipGrad.addColorStop(1, '#052e16');
+      zipGrad.addColorStop(0.5, '#22c55e');
+      zipGrad.addColorStop(1, '#15803d');
     }
     ctx.fillStyle = zipGrad;
-    drawRoundedRect(ctx, -11.5, -29.5, 23, 24, 8);
+    ctx.beginPath();
+    ctx.ellipse(0, -17.5, 12, 12.2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Glossy amphibian specular highlight
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    // Real Snow Bros Costume: Indigo Martial-Arts Gi Tunic + Crossed Collar + Crimson Obi Belt
+    const giGrad = ctx.createLinearGradient(-11, -17, 11, -6);
+    giGrad.addColorStop(0, '#4338ca');
+    giGrad.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = giGrad;
     ctx.beginPath();
-    ctx.ellipse(-4, -26, 4.5, 1.8, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Woven ninja scarf & fluttering tail
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(-11.5, -24.5, 23, 4.2);
-    ctx.strokeRect(-11.5, -24.5, 23, 4.2);
-    const tailFlutter = Math.sin(time * 16 + e.id) * 2;
-    ctx.beginPath();
-    ctx.moveTo(-11.5, -22.5);
-    ctx.lineTo(-19.5, -26 + tailFlutter);
-    ctx.lineTo(-16.5, -19.5 + tailFlutter);
+    ctx.moveTo(-11.4, -15.5);
+    ctx.quadraticCurveTo(0, -13, 11.4, -15.5);
+    ctx.quadraticCurveTo(10.8, -6.4, 0, -5.8);
+    ctx.quadraticCurveTo(-10.8, -6.4, -11.4, -15.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0.5, -21, 9, 4.8);
-    ctx.strokeRect(0.5, -21, 9, 4.8);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(5.2, -20, 3, 3.2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(5.8, -19.5, 1, 1);
-  } else if (e.kind === 'yeti') {
-    ctx.fillStyle = '#172554';
+    // White crossed gi lapel
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-3.5, -15);
+    ctx.lineTo(2.5, -11.5);
+    ctx.lineTo(7.5, -15);
+    ctx.stroke();
+
+    // Crimson Obi Sash
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.5;
-    for (const fx of [-12 + step, 3 - step]) {
-      drawRoundedRect(ctx, fx, -7.5, 9.5, 7.5, 2.5);
+    ctx.lineWidth = 1.1;
+    ctx.fillStyle = '#ef4444';
+    drawRoundedRect(ctx, -11.2, -13.8, 22.4, 3.1, 1.2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Fluttering Red Ninja Headband Tails + Gold Emblem
+    const tailWave = Math.sin(time * 15 + e.id) * 2.2;
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(-11, -24);
+    ctx.lineTo(-19.5, -27.5 + tailWave);
+    ctx.lineTo(-17, -21.5 + tailWave);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ef4444';
+    drawRoundedRect(ctx, -11.4, -26.2, 22.8, 4.2, 1.8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-1.5, -25.8, 4.2, 3.2);
+
+    // Wide Alert Jumper Eyes
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(5.5, -20.8, 3.5, 0, Math.PI * 2);
+    ctx.arc(-1.2, -20.8, 3.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(6.3, -20.8, 1.45, 0, Math.PI * 2);
+    ctx.arc(-0.4, -20.8, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(6.5, -22, 1.0, 1.0);
+
+    // Cheeky smile
+    ctx.strokeStyle = '#14532d';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(3.5, -16.8, 3.2, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+
+    // Wrist wrap + Front Fist
+    ctx.fillStyle = '#ef4444';
+    drawRoundedRect(ctx, 5.5, -14.5 + step * 0.35, 2.8, 3.8, 1);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isHit ? '#ffffff' : '#4ade80';
+    ctx.beginPath();
+    ctx.ellipse(9.6, -12.5 + step * 0.35, 3.4, 2.5, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+  // ── 4. YETI: Real Snow Bros Ice Beast (Fur-Trimmed Arctic Vest & Harness Costume) ──
+  } else if (e.kind === 'yeti') {
+    const isHit = e.hitFlashTimer > 0;
+
+    // Heavy Fur-Trimmed Arctic Snow Boots
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    for (const fx of [-11.5 + step, 3 - step]) {
+      ctx.fillStyle = isHit ? '#ffffff' : '#451a03';
+      drawRoundedRect(ctx, fx, -8, 9.6, 8, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      drawRoundedRect(ctx, fx + 0.5, -9.2, 8.6, 2.6, 1.2);
       ctx.fill();
       ctx.stroke();
     }
 
-    const yetiGrad = ctx.createRadialGradient(-5, -25, 3, 0, -20, 21);
-    if (e.hitFlashTimer > 0) {
+    // Back Fur Arm
+    ctx.fillStyle = isHit ? '#ffffff' : '#60a5fa';
+    ctx.beginPath();
+    ctx.ellipse(-13, -17 - step * 0.4, 4.2, 6.2, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Ice-Blue & Frost Coat Body
+    const yetiGrad = ctx.createRadialGradient(-5, -26, 3, 0, -21, 22);
+    if (isHit) {
       yetiGrad.addColorStop(0, '#ffffff');
       yetiGrad.addColorStop(1, '#dbeafe');
     } else {
-      yetiGrad.addColorStop(0, '#93c5fd');
-      yetiGrad.addColorStop(0.5, '#2563eb');
-      yetiGrad.addColorStop(1, '#172554');
+      yetiGrad.addColorStop(0, '#bae6fd');
+      yetiGrad.addColorStop(0.55, '#3b82f6');
+      yetiGrad.addColorStop(1, '#1e3a8a');
     }
     ctx.fillStyle = yetiGrad;
-    drawRoundedRect(ctx, -15, -34.5, 30, 28, 9.5);
+    ctx.beginPath();
+    ctx.moveTo(-14, -14);
+    ctx.bezierCurveTo(-16.5, -28, -10.5, -36.5, 0, -36.5);
+    ctx.bezierCurveTo(11, -36.5, 16.5, -27, 15, -14);
+    ctx.bezierCurveTo(14, -6.5, 8, -6, 0, -6);
+    ctx.bezierCurveTo(-8.5, -6, -13.5, -7.5, -14, -14);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Layered shaggy white fur chest mane
-    const furGrad = ctx.createLinearGradient(0, -21, 0, -9);
-    furGrad.addColorStop(0, '#ffffff');
-    furGrad.addColorStop(1, '#bae6fd');
-    ctx.fillStyle = furGrad;
-    drawRoundedRect(ctx, -10.5, -20, 21, 11, 4);
+    // Costume: Fur-Lined Brown Mountain Vest + Leather Harness Belt & Bronze Buckle
+    const vestGrad = ctx.createLinearGradient(-13, -20, 13, -6);
+    vestGrad.addColorStop(0, '#92400e');
+    vestGrad.addColorStop(1, '#451a03');
+    ctx.fillStyle = vestGrad;
+    ctx.beginPath();
+    ctx.moveTo(-13.8, -18);
+    ctx.quadraticCurveTo(0, -15, 14.2, -18);
+    ctx.quadraticCurveTo(13.5, -6.8, 0, -6.2);
+    ctx.quadraticCurveTo(-13.5, -6.8, -13.8, -18);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Ivory curved tusks
+    // White shearling fur vest collar trim
     ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.moveTo(-9, -32.5);
-    ctx.quadraticCurveTo(-17, -38.5, -11, -43.5);
-    ctx.lineTo(-4.5, -34.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(9, -32.5);
-    ctx.quadraticCurveTo(17, -38.5, 11, -43.5);
-    ctx.lineTo(4.5, -34.5);
-    ctx.closePath();
+    drawRoundedRect(ctx, -13.4, -19.2, 26.8, 3.6, 1.8);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#fef08a';
+    // Bronze-buckled waist belt
+    ctx.fillStyle = '#1e293b';
+    drawRoundedRect(ctx, -13.2, -13.8, 26.4, 3.5, 1.2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fbbf24';
+    drawRoundedRect(ctx, -1.5, -14.3, 6.2, 4.4, 1.1);
+    ctx.fill();
+    ctx.stroke();
+
+    // Classic Ivory Yeti Horns
+    ctx.fillStyle = '#fef3c7';
+    for (const [bx, cx1, tx] of [
+      [-8.5, -16, -10.5],
+      [8.5, 16, 10.5],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(bx, -33);
+      ctx.quadraticCurveTo(cx1, -39, tx, -43.5);
+      ctx.quadraticCurveTo(bx * 0.55, -38, bx * 0.45, -34.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Classic Yeti Eyes & Heavy Brow
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(5.5, -25.5, 3.2, 0, Math.PI * 2);
-    ctx.arc(-3, -25.5, 3.2, 0, Math.PI * 2);
+    ctx.arc(5.5, -26.5, 3.4, 0, Math.PI * 2);
+    ctx.arc(-2.5, -26.5, 3.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(6.0, -25.5, 1.3, 0, Math.PI * 2);
-    ctx.arc(-2.5, -25.5, 1.3, 0, Math.PI * 2);
+    ctx.arc(6.3, -26.5, 1.4, 0, Math.PI * 2);
+    ctx.arc(-1.8, -26.5, 1.3, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-6.5, -30.5);
+    ctx.lineTo(1.5, -28.8);
+    ctx.lineTo(9.5, -30.5);
+    ctx.stroke();
+
+    // Grumpy Fanged Grin
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.ellipse(2, -21.2, 4.8, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-1.5, -21.6);
+    ctx.lineTo(-0.2, -19.5);
+    ctx.lineTo(1.1, -21.6);
+    ctx.moveTo(2.7, -21.6);
+    ctx.lineTo(4.0, -19.5);
+    ctx.lineTo(5.3, -21.6);
+    ctx.fill();
+
+    // Fur-cuffed Front Yeti Fist
+    ctx.fillStyle = '#f8fafc';
+    drawRoundedRect(ctx, 6.2, -17.2 + step * 0.4, 3.4, 4.4, 1.2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isHit ? '#ffffff' : '#60a5fa';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(11.4, -15 + step * 0.4, 4.4, 3.5, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
 
   // Sculpted Partial Snow Encasement Layers (snowLevel 1..maxSnow-1)
@@ -1764,17 +2196,15 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: EnemyState, time: number): 
 function drawBoss(ctx: CanvasRenderingContext2D, b: BossState, time: number): void {
   const cx = b.x + b.w / 2;
   const bottomY = b.y + b.h;
-  const isIceBoss = b.kind === 'emperor_blizzor' || b.kind === 'frost_warden';
+  const isIceBoss =
+    b.kind === 'emperor_blizzor' || b.kind === 'frost_warden' || b.kind === 'storm_lich';
 
   // Soft Ground Shadow beneath Boss
   if (b.onGround) {
     ctx.save();
-    const shGrad = ctx.createRadialGradient(cx, bottomY, 4, cx, bottomY, b.w * 0.62);
-    shGrad.addColorStop(0, 'rgba(2, 6, 18, 0.62)');
-    shGrad.addColorStop(1, 'rgba(2, 6, 18, 0)');
-    ctx.fillStyle = shGrad;
+    ctx.fillStyle = 'rgba(2, 6, 18, 0.52)';
     ctx.beginPath();
-    ctx.ellipse(cx, bottomY, b.w * 0.62, 7.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, bottomY, b.w * 0.55, 6.8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -1831,6 +2261,24 @@ function drawBoss(ctx: CanvasRenderingContext2D, b: BossState, time: number): vo
       feet: '#431407',
       breath: '#f97316',
     },
+    storm_lich: {
+      light: '#c4b5fd',
+      primary: '#6d28d9',
+      dark: '#2e1065',
+      belly: '#ddd6fe',
+      crown: '#22d3ee',
+      feet: '#1e1b4b',
+      breath: '#38bdf8',
+    },
+    crimson_wyrm: {
+      light: '#f87171',
+      primary: '#9f1239',
+      dark: '#4c0519',
+      belly: '#fde68a',
+      crown: '#f59e0b',
+      feet: '#4c0519',
+      breath: '#fb7185',
+    },
     emperor_blizzor: {
       light: '#7dd3fc',
       primary: '#0284c7',
@@ -1842,51 +2290,74 @@ function drawBoss(ctx: CanvasRenderingContext2D, b: BossState, time: number): vo
     },
   };
   const colors = paletteMap[b.kind];
-
+  const isHit = b.hitFlashTimer > 0;
   const ink = '#091124';
   ctx.strokeStyle = ink;
   ctx.lineWidth = 1.8;
 
-  // Veined Animated Bat / Dragon Wing
-  const wingFlap = Math.sin(time * 7) * 5.5;
-  const wingGrad = ctx.createLinearGradient(-52, -72, -24, -34);
-  wingGrad.addColorStop(0, b.hitFlashTimer > 0 ? '#ffffff' : colors.primary);
-  wingGrad.addColorStop(1, b.hitFlashTimer > 0 ? '#e2e8f0' : colors.dark);
+  // 1. Articulated Veined Dragon Wing with Clawed Spur
+  const wingFlap = Math.sin(time * 7) * 6;
+  const wingGrad = ctx.createLinearGradient(-56, -76, -24, -32);
+  wingGrad.addColorStop(0, isHit ? '#ffffff' : colors.primary);
+  wingGrad.addColorStop(1, isHit ? '#e2e8f0' : colors.dark);
   ctx.fillStyle = wingGrad;
   ctx.beginPath();
-  ctx.moveTo(-26, -54);
-  ctx.lineTo(-54, -72 + wingFlap);
-  ctx.lineTo(-43, -46 + wingFlap * 0.4);
-  ctx.lineTo(-52, -33);
-  ctx.lineTo(-26, -33);
+  ctx.moveTo(-24, -56);
+  ctx.lineTo(-58, -76 + wingFlap);
+  ctx.lineTo(-46, -50 + wingFlap * 0.45);
+  ctx.lineTo(-55, -36 + wingFlap * 0.2);
+  ctx.lineTo(-42, -32);
+  ctx.lineTo(-24, -34);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Wing bone membrane ribs
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-  ctx.lineWidth = 1.2;
+  // Wing bone ribs
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(-26, -48);
-  ctx.lineTo(-48, -62 + wingFlap * 0.7);
-  ctx.moveTo(-26, -42);
-  ctx.lineTo(-46, -38);
+  ctx.moveTo(-25, -52);
+  ctx.lineTo(-52, -68 + wingFlap * 0.7);
+  ctx.moveTo(-25, -45);
+  ctx.lineTo(-49, -40 + wingFlap * 0.2);
   ctx.stroke();
 
-  // Heavy Clawed Feet
+  // 2. Segmented Spiked Dragon Tail
+  const tailSway = Math.sin(time * 5.5) * 4;
   ctx.strokeStyle = ink;
   ctx.lineWidth = 1.8;
-  ctx.fillStyle = colors.feet;
-  drawRoundedRect(ctx, -28, -12, 20, 12, 4);
-  ctx.fill();
-  ctx.stroke();
-  drawRoundedRect(ctx, 8, -12, 20, 12, 4);
+  ctx.fillStyle = isHit ? '#ffffff' : colors.dark;
+  ctx.beginPath();
+  ctx.moveTo(-30, -26);
+  ctx.quadraticCurveTo(-50, -36 + tailSway, -58, -44 + tailSway);
+  ctx.lineTo(-48, -28 + tailSway * 0.5);
+  ctx.quadraticCurveTo(-38, -18, -28, -14);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Sculpted 3D Boss Torso
+  // 3. Heavy Clawed Dragon Legs & Bone Talons
+  for (const fx of [-27, 8]) {
+    ctx.fillStyle = isHit ? '#e2e8f0' : colors.feet;
+    drawRoundedRect(ctx, fx, -13, 21, 13, 4.5);
+    ctx.fill();
+    ctx.stroke();
+    // Talons
+    ctx.fillStyle = '#fef3c7';
+    for (const tx of [fx + 16, fx + 20]) {
+      ctx.beginPath();
+      ctx.moveTo(tx, -1);
+      ctx.lineTo(tx + 5, -1);
+      ctx.lineTo(tx + 1, -5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // 4. Sculpted Muscular 3D Dragon Torso & Shoulders
   const torsoGrad = ctx.createRadialGradient(-10, -58, 6, 0, -42, 48);
-  if (b.hitFlashTimer > 0) {
+  if (isHit) {
     torsoGrad.addColorStop(0, '#ffffff');
     torsoGrad.addColorStop(1, '#e2e8f0');
   } else {
@@ -1895,67 +2366,72 @@ function drawBoss(ctx: CanvasRenderingContext2D, b: BossState, time: number): vo
     torsoGrad.addColorStop(1, colors.dark);
   }
   ctx.fillStyle = torsoGrad;
-  drawRoundedRect(ctx, -34, -76, 68, 66, 20);
-  ctx.fill();
-  ctx.stroke();
-
-  // Armored Belly Scales
-  ctx.fillStyle = colors.belly;
-  drawRoundedRect(ctx, -18, -50, 38, 34, 12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
-  ctx.lineWidth = 1.3;
   ctx.beginPath();
-  ctx.moveTo(-12, -39);
-  ctx.lineTo(14, -39);
-  ctx.moveTo(-12, -29);
-  ctx.lineTo(14, -29);
+  ctx.moveTo(-32, -32);
+  ctx.bezierCurveTo(-36, -64, -22, -78, 0, -78);
+  ctx.bezierCurveTo(24, -78, 34, -62, 32, -32);
+  ctx.bezierCurveTo(32, -14, 22, -10, 0, -10);
+  ctx.bezierCurveTo(-24, -10, -32, -14, -32, -32);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
 
-  // Clawed Front Arm
-  ctx.fillStyle = b.hitFlashTimer > 0 ? '#ffffff' : colors.primary;
+  // Armored Overlapping Belly Scale Plates
+  ctx.fillStyle = colors.belly;
+  ctx.beginPath();
+  ctx.ellipse(2, -32, 18.5, 17.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+  ctx.lineWidth = 1.4;
+  for (const sy of [-40, -32, -24]) {
+    ctx.beginPath();
+    ctx.moveTo(-12, sy);
+    ctx.quadraticCurveTo(2, sy + 2.5, 16, sy);
+    ctx.stroke();
+  }
+
+  // Muscular Clawed Front Forearm
   ctx.strokeStyle = ink;
   ctx.lineWidth = 1.6;
-  drawRoundedRect(ctx, 18, -36, 18, 12, 5);
+  ctx.fillStyle = isHit ? '#ffffff' : colors.primary;
+  drawRoundedRect(ctx, 18, -37, 19, 11.5, 5);
   ctx.fill();
   ctx.stroke();
-
-  // Spiked Tail
-  ctx.fillStyle = b.hitFlashTimer > 0 ? '#ffffff' : colors.dark;
+  ctx.fillStyle = '#fef3c7';
   ctx.beginPath();
-  ctx.moveTo(-32, -26);
-  ctx.lineTo(-52, -37);
-  ctx.lineTo(-32, -16);
-  ctx.closePath();
+  ctx.moveTo(35, -35);
+  ctx.lineTo(41, -33);
+  ctx.lineTo(35, -30);
+  ctx.moveTo(35, -29);
+  ctx.lineTo(41, -27);
+  ctx.lineTo(35, -25);
   ctx.fill();
-  ctx.stroke();
 
-  // Jeweled Royal Crown with 3D Metallic Sheen
-  const crownGrad = ctx.createLinearGradient(0, -96, 0, -74);
+  // 5. Jeweled Royal Crown with 3D Metallic Sheen
+  const crownGrad = ctx.createLinearGradient(0, -98, 0, -74);
   crownGrad.addColorStop(0, '#ffffff');
   crownGrad.addColorStop(0.4, colors.crown);
-  crownGrad.addColorStop(1, '#b45309');
+  crownGrad.addColorStop(1, '#92400e');
   ctx.fillStyle = crownGrad;
   ctx.beginPath();
-  ctx.moveTo(-20, -74);
-  ctx.lineTo(-24, -92);
-  ctx.lineTo(-8, -78);
-  ctx.lineTo(0, -97);
-  ctx.lineTo(8, -78);
-  ctx.lineTo(24, -92);
-  ctx.lineTo(20, -74);
+  ctx.moveTo(-21, -74);
+  ctx.lineTo(-25, -93);
+  ctx.lineTo(-8, -79);
+  ctx.lineTo(0, -98);
+  ctx.lineTo(8, -79);
+  ctx.lineTo(25, -93);
+  ctx.lineTo(21, -74);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Center faceted crown jewel
   ctx.fillStyle = isIceBoss ? '#f43f5e' : '#38bdf8';
   ctx.beginPath();
-  ctx.arc(0, -82, 3.2, 0, Math.PI * 2);
+  ctx.arc(0, -83, 3.4, 0, Math.PI * 2);
   ctx.fill();
 
-  // Fierce Slit-Pupil Eyes with Dual Specular Shine
+  // 6. Sculpted Brow Ridge + Fierce Slit-Pupil Dragon Eyes
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(14, -58, 7.2, 0, Math.PI * 2);
@@ -1964,35 +2440,58 @@ function drawBoss(ctx: CanvasRenderingContext2D, b: BossState, time: number): vo
   ctx.stroke();
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
-  ctx.ellipse(16, -58, 2.4, 3.8, 0, 0, Math.PI * 2);
-  ctx.ellipse(-2, -58, 2.1, 3.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(16, -58, 2.4, 3.9, 0, 0, Math.PI * 2);
+  ctx.ellipse(-2, -58, 2.1, 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(16.5, -60.5, 1.6, 1.6);
   ctx.fillRect(-1.5, -60.5, 1.4, 1.4);
 
-  // Fanged Dragon Jaw
-  ctx.fillStyle = b.aiPhase === 'windup_breath' || b.aiPhase === 'breathing' ? colors.breath : '#450a0a';
+  // Heavy furrowed dragon brow
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.ellipse(22, -40, 11, 7.5, 0, 0, Math.PI * 2);
+  ctx.moveTo(-10, -66);
+  ctx.lineTo(6, -62);
+  ctx.lineTo(22, -66);
+  ctx.stroke();
+
+  // 7. Fanged Dragon Jaw with Elemental Core
+  ctx.fillStyle = b.aiPhase === 'windup_breath' || b.aiPhase === 'breathing' ? colors.breath : '#450a0a';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(22, -41, 11.5, 7.8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.moveTo(15, -44);
-  ctx.lineTo(17.5, -39.5);
-  ctx.lineTo(20, -44);
-  ctx.moveTo(24, -44);
-  ctx.lineTo(26.5, -39.5);
-  ctx.lineTo(29, -44);
+  ctx.moveTo(15, -45);
+  ctx.lineTo(17.5, -40);
+  ctx.lineTo(20, -45);
+  ctx.moveTo(24, -45);
+  ctx.lineTo(26.5, -40);
+  ctx.lineTo(29, -45);
   ctx.fill();
 
   ctx.restore();
 }
 
 function drawSnowShot(ctx: CanvasRenderingContext2D, s: SnowShot): void {
+  const dir = Math.sign(s.vx) || 1;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  // High-speed frost comet tail
+  const tail = ctx.createLinearGradient(s.x, s.y, s.x - dir * 24, s.y);
+  tail.addColorStop(0, s.fromGiant ? 'rgba(103, 232, 249, 0.5)' : 'rgba(186, 230, 253, 0.42)');
+  tail.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = tail;
+  ctx.beginPath();
+  ctx.moveTo(s.x, s.y - s.radius * 0.72);
+  ctx.lineTo(s.x - dir * 24, s.y);
+  ctx.lineTo(s.x, s.y + s.radius * 0.72);
+  ctx.closePath();
+  ctx.fill();
+
   const aura = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.radius + 7);
   aura.addColorStop(0, s.fromGiant ? 'rgba(103, 232, 249, 0.55)' : 'rgba(186, 230, 253, 0.45)');
   aura.addColorStop(1, 'rgba(186, 230, 253, 0)');
@@ -2027,7 +2526,14 @@ function drawEnemyProjectile(
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const glow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.radius * 2.2 * pulse);
-  glow.addColorStop(0, p.kind === 'ice' ? 'rgba(34, 211, 238, 0.65)' : 'rgba(251, 146, 60, 0.68)');
+  glow.addColorStop(
+    0,
+    p.kind === 'ice'
+      ? 'rgba(34, 211, 238, 0.65)'
+      : p.kind === 'spark'
+        ? 'rgba(56, 189, 248, 0.72)'
+        : 'rgba(251, 146, 60, 0.68)'
+  );
   glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
@@ -2040,6 +2546,17 @@ function drawEnemyProjectile(
   ctx.beginPath();
   ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
   ctx.fill();
+
+  if (p.kind === 'spark') {
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(p.x - p.radius * 1.4, p.y);
+    ctx.lineTo(p.x + p.radius * 1.4, p.y);
+    ctx.moveTo(p.x, p.y - p.radius * 1.4);
+    ctx.lineTo(p.x, p.y + p.radius * 1.4);
+    ctx.stroke();
+  }
 
   ctx.fillStyle = '#fef9c3';
   ctx.beginPath();
